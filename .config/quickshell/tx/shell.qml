@@ -57,9 +57,12 @@ PanelWindow {
   readonly property var todosTog: ["wifi", "bt", "lanterna", "toque", "dnd", "terminal", "config", "aviao", "dados", "teclado", "print", "rec"]
   readonly property var nomesAbas: ({ rede: "rede", midia: "mídia", sistema: "sistema", clima: "clima", notif: "notificações", agenda: "agenda", janela: "janelas" })
   readonly property var nomesTog: ({ wifi: "Wi-Fi", bt: "Bluetooth", lanterna: "lanterna", toque: "modo de toque", dnd: "não perturbar", terminal: "terminal", config: "ajustes", aviao: "modo avião", dados: "dados móveis", teclado: "teclado", print: "print", rec: "gravar tela" })
-  readonly property var ocultosPadrao: ["redes", "aviao", "dados", "teclado", "vol", "bri", "ram", "dnd", "ajustes"]   // itens novos que entram desligados em listas já salvas
+  readonly property var ocultosPadrao: ["redes", "aviao", "dados", "teclado", "vol", "bri", "ram", "dnd", "ajustes", "cartao_midia", "cartao_tarefas", "cartao_notif", "cartao_wifi"]   // itens novos que entram desligados em listas já salvas
   readonly property var abasAtivas: lerOrdem(Visual.p_abas, todosAbas).filter(function (x) { return x.on }).map(function (x) { return x.k })
   readonly property var togAtivos: lerOrdem(Visual.p_toggles, todosTog).filter(function (x) { return x.on }).map(function (x) { return x.k })
+  readonly property var todosCards: ["relogio", "volume", "brilho", "botoes", "bateria", "memoria", "disco", "cartao_midia", "cartao_tarefas", "cartao_notif", "cartao_wifi"]
+  readonly property var nomesCards: ({ relogio: "relógio e clima", volume: "volume", brilho: "brilho", botoes: "botões", bateria: "bateria", memoria: "memória", disco: "armazenamento", cartao_midia: "música", cartao_tarefas: "tarefas", cartao_notif: "notificações", cartao_wifi: "Wi-Fi" })
+  readonly property var cardsAtivos: lerOrdem(Visual.p_cards, todosCards).filter(function (x) { return x.on }).map(function (x) { return x.k })
   readonly property int nNotif: nt.item ? nt.item.lista.values.length : 0
   property bool redeNaBarra: false
   property string cidadeSalva: ""        // ~/.config/tx/cidade: nome da cidade, "gps" ou vazio (pelo IP)
@@ -661,7 +664,18 @@ PanelWindow {
     property string chave: ""
     property var todos: []
     property var nomes: bar.nomesItens
-    readonly property var lista: bar.lado(chave)
+    readonly property bool daBarra: chave === "esq_itens" || chave === "dir_itens"
+    readonly property var lista: daBarra ? bar.lado(chave) : bar.lerOrdem(Visual[chave], todos)
+    function mover(i, d) {
+      if (daBarra) { bar.moverItem(chave, todos, i, d); return }
+      var a = bar.lerOrdem(Visual[chave], todos), j = i + d
+      if (j < 0 || j >= a.length) return
+      var t = a[i]; a[i] = a[j]; a[j] = t; bar.gravarOrdem(chave, a)
+    }
+    function alternar(i) {
+      if (daBarra) { bar.alternarItem(chave, todos, i); return }
+      var a = bar.lerOrdem(Visual[chave], todos); a[i].on = !a[i].on; bar.gravarOrdem(chave, a)
+    }
     width: parent ? parent.width : 0; spacing: 6
     Txt { text: oe.titulo; color: bar.cSub; font.pixelSize: Visual.fs(16); width: parent.width; wrapMode: Text.Wrap }
     Repeater { model: oe.lista
@@ -669,10 +683,10 @@ PanelWindow {
         width: oe.width; height: 52; radius: 14; color: bar.cCartao; opacity: modelData.on ? 1 : 0.55
         Txt { x: 14; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Visual.fs(17); text: oe.nomes[modelData.k] || modelData.k }
         Row { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 2
-          Icone { glifo: "\uf0ec"; largura: 52; alto: 48; tamanho: 18; cor: bar.cFoam; onToque: bar.trocarLado(oe.chave, index) }
-          Icone { glifo: "\uf062"; largura: 56; alto: 48; tamanho: 18; cor: index > 0 ? bar.cTexto : bar.cMudo; onToque: bar.moverItem(oe.chave, oe.todos, index, -1) }
-          Icone { glifo: "\uf063"; largura: 56; alto: 48; tamanho: 18; cor: index < oe.lista.length - 1 ? bar.cTexto : bar.cMudo; onToque: bar.moverItem(oe.chave, oe.todos, index, 1) }
-          Icone { glifo: modelData.on ? "\uf06e" : "\uf070"; largura: 56; alto: 48; tamanho: 20; cor: modelData.on ? bar.cRose : bar.cMudo; onToque: bar.alternarItem(oe.chave, oe.todos, index) } } } }
+          Icone { visible: oe.daBarra; glifo: "\uf0ec"; largura: 52; alto: 48; tamanho: 18; cor: bar.cFoam; onToque: bar.trocarLado(oe.chave, index) }
+          Icone { glifo: "\uf062"; largura: 56; alto: 48; tamanho: 18; cor: index > 0 ? bar.cTexto : bar.cMudo; onToque: oe.mover(index, -1) }
+          Icone { glifo: "\uf063"; largura: 56; alto: 48; tamanho: 18; cor: index < oe.lista.length - 1 ? bar.cTexto : bar.cMudo; onToque: oe.mover(index, 1) }
+          Icone { glifo: modelData.on ? "\uf06e" : "\uf070"; largura: 56; alto: 48; tamanho: 20; cor: modelData.on ? bar.cRose : bar.cMudo; onToque: oe.alternar(index) } } } }
   }
 
   component Pagina: Flickable {        // página rolável das configurações (nome = valor de cfg.sub); os filhos entram numa coluna
@@ -998,30 +1012,52 @@ PanelWindow {
       anchors.leftMargin: bar.mEsq; anchors.rightMargin: bar.mDir; anchors.topMargin: 14; anchors.bottomMargin: 14
 
       Aba { nome: "inicio"; anchors.fill: parent
-        Flickable { anchors.fill: parent; clip: true; contentHeight: fluxoIni.height; boundsBehavior: Flickable.StopAtBounds
-          Flow { id: fluxoIni; width: parent.width; spacing: Visual.p_gap
-            Cartao { width: bar.larg(9); height: 96; tocavel: true; onToque: bar.mostrarAba("clima")
+        Component { id: c_relogio
+          Cartao { width: bar.larg(9); height: 96; tocavel: true; onToque: bar.mostrarAba("clima")
               Column { anchors.left: parent.left; anchors.leftMargin: 18; anchors.verticalCenter: parent.verticalCenter
                 Txt { text: bar.hora(); font.pixelSize: Visual.fs(38); font.bold: true; color: bar.cRose }
                 Txt { text: Qt.locale("pt_BR").toString(bar.agora, "dddd, d 'de' MMMM"); font.pixelSize: Visual.fs(14); color: bar.cSub } }
               Column { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; spacing: 2
                 Txt { anchors.right: parent.right; text: "\uf0c2  " + (bar.wth.t || "?").replace("+", ""); font.pixelSize: Visual.fs(22); color: bar.cFoam }
-                Txt { anchors.right: parent.right; text: bar.wth.c || ""; font.pixelSize: Visual.fs(13); color: bar.cSub } } }
-            CartaoSlider { width: bar.larg(9); height: 64; glifo: "\uf028"; valor: Number(dVol.texto) || 50
-              onSolto: function (x) { Quickshell.execDetached(["tx-ctl", "vol", String(x)]) } }
-            CartaoSlider { width: bar.larg(9); height: 64; glifo: "\uf185"; de: 20; valor: Number(dBri.texto) || 60
-              onSolto: function (x) { Quickshell.execDetached(["tx-ctl", "bri", String(x)]) } }
+                Txt { anchors.right: parent.right; text: bar.wth.c || ""; font.pixelSize: Visual.fs(13); color: bar.cSub } } } }
+        Component { id: c_volume
+          CartaoSlider { width: bar.larg(9); height: 64; glifo: "\uf028"; valor: Number(dVol.texto) || 50
+              onSolto: function (x) { Quickshell.execDetached(["tx-ctl", "vol", String(x)]) } } }
+        Component { id: c_brilho
+          CartaoSlider { width: bar.larg(9); height: 64; glifo: "\uf185"; de: 20; valor: Number(dBri.texto) || 60
+              onSolto: function (x) { Quickshell.execDetached(["tx-ctl", "bri", String(x)]) } } }
+        Component { id: c_botoes
+          Flow { width: bar.larg(9); spacing: Visual.p_gap
             Repeater { model: bar.togAtivos
               Ladrilho { required property string modelData; width: bar.larg(1); height: 84
                 glifo: bar.togGlifo(modelData); nome: bar.togNome(modelData); estado: bar.togEstado(modelData); ligado: bar.togLigado(modelData)
-                onToque: bar.togAcao(modelData) } }
-            Medidor { width: bar.larg(1); height: 108; tocavel: true; onToque: bar.mostrarAba("sistema")
+                onToque: bar.togAcao(modelData) } } } }
+        Component { id: c_bateria
+          Medidor { width: bar.larg(1); height: 108; tocavel: true; onToque: bar.mostrarAba("sistema")
               glifo: bar.iconeBateria(bar.bt.p || 0, bar.bt.s); titulo: "bateria"; numero: (bar.bt.p || 0) + "%"; legenda: bar.estadoBat()
-              fracao: (bar.bt.p || 0) / 100; realce: bar.corBat() }
-            Medidor { width: bar.larg(1); height: 108; glifo: "\uf2db"; titulo: "memória"; numero: (bar.sy.ramp || 0) + "%"; legenda: bar.sy.ram || ""
-              fracao: (bar.sy.ramp || 0) / 100; realce: bar.cRose }
-            Medidor { width: bar.larg(1); height: 108; glifo: "\uf0a0"; titulo: "armazenamento"; numero: (bar.sy.diskp || 0) + "%"; legenda: bar.sy.disk || ""
-              fracao: (bar.sy.diskp || 0) / 100; realce: bar.cPine }
+              fracao: (bar.bt.p || 0) / 100; realce: bar.corBat() } }
+        Component { id: c_memoria
+          Medidor { width: bar.larg(1); height: 108; glifo: "\uf2db"; titulo: "memória"; numero: (bar.sy.ramp || 0) + "%"; legenda: bar.sy.ram || ""
+              fracao: (bar.sy.ramp || 0) / 100; realce: bar.cRose } }
+        Component { id: c_disco
+          Medidor { width: bar.larg(1); height: 108; glifo: "\uf0a0"; titulo: "armazenamento"; numero: (bar.sy.diskp || 0) + "%"; legenda: bar.sy.disk || ""
+              fracao: (bar.sy.diskp || 0) / 100; realce: bar.cPine } }
+        Component { id: c_cartao_midia
+          Medidor { width: bar.larg(1); height: 108; tocavel: true; onToque: bar.mostrarAba("midia")
+              glifo: "\uf001"; titulo: "música"; numero: "\uf04b"; legenda: "abrir player" } }
+        Component { id: c_cartao_tarefas
+          Medidor { width: bar.larg(1); height: 108; tocavel: true; onToque: bar.mostrar("todo")
+              glifo: "\uf0ae"; titulo: "tarefas"; numero: String(bar.pendentes); legenda: "pendentes" } }
+        Component { id: c_cartao_notif
+          Medidor { width: bar.larg(1); height: 108; tocavel: true; onToque: bar.mostrar("notif")
+              glifo: "\uf0f3"; titulo: "avisos"; numero: String(bar.nNotif); legenda: "notificações" } }
+        Component { id: c_cartao_wifi
+          Medidor { width: bar.larg(1); height: 108; tocavel: true; onToque: bar.mostrarAba("rede")
+              glifo: "\uf1eb"; titulo: "Wi-Fi"; numero: bar.wf.on === 1 ? bar.wf.r + " dBm" : "--"; legenda: bar.wf.on === 1 ? bar.wf.s : "sem conexão" } }
+        Flickable { anchors.fill: parent; clip: true; contentHeight: fluxoIni.height; boundsBehavior: Flickable.StopAtBounds
+          Flow { id: fluxoIni; width: parent.width; spacing: Visual.p_gap
+            Repeater { model: bar.cardsAtivos
+              Loader { required property string modelData; sourceComponent: ({ relogio: c_relogio, volume: c_volume, brilho: c_brilho, botoes: c_botoes, bateria: c_bateria, memoria: c_memoria, disco: c_disco, cartao_midia: c_cartao_midia, cartao_tarefas: c_cartao_tarefas, cartao_notif: c_cartao_notif, cartao_wifi: c_cartao_wifi })[modelData] } }
           } } }
 
       Aba { nome: "rede"; anchors.fill: parent
@@ -1607,6 +1643,7 @@ PanelWindow {
       Pagina { nome: "painel"
         Repeater { model: Catalogo.filtrar("painel"); Linha { required property var modelData; d: modelData } }
         OrdemEditor { titulo: "abas da barra lateral (Início e Ajustes ficam sempre; setas mudam a ordem, o olho liga ou desliga)"; chave: "p_abas"; todos: bar.todosAbas; nomes: bar.nomesAbas }
+        OrdemEditor { titulo: "cards do Início (setas: ordem · olho liga/desliga)"; chave: "p_cards"; todos: bar.todosCards; nomes: bar.nomesCards }
         OrdemEditor { titulo: "botões do Início"; chave: "p_toggles"; todos: bar.todosTog; nomes: bar.nomesTog }
         Txt { width: parent.width; wrapMode: Text.Wrap; color: bar.cMudo; font.pixelSize: Visual.fs(14)
           text: "Com root, Wi-Fi, Bluetooth, dados e modo avião ligam e desligam direto; sem root o botão abre o painel do Android. Também dá para abrir uma aba pelo terminal: quickshell ipc -c tx call panel aba rede" }
