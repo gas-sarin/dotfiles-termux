@@ -533,8 +533,6 @@ PanelWindow {
     property var atual: ""
     property var padrao: undefined     // se dado, aparece o botão de restaurar quando atual != padrao
     property var opcoes: []            // [{ t: "texto", v: valor, c: cor opcional }]
-    property bool aberta: false
-    readonly property bool compacta: opcoes.length > 8 && !aberta
     width: parent ? parent.width : 0; spacing: 6
     Item { width: parent.width; height: tit.implicitHeight
       Txt { id: tit; width: parent.width - 34; text: esc.titulo; color: bar.cSub; font.pixelSize: Visual.fs(16); wrapMode: Text.Wrap }
@@ -542,15 +540,15 @@ PanelWindow {
         anchors.right: parent.right; anchors.top: parent.top; font.pixelSize: Visual.fs(18)
         MouseArea { anchors.fill: parent; anchors.margins: -12; onClicked: bar.visual(esc.chave, esc.padrao) } } }
     Flow { width: parent.width; spacing: 8
-      Repeater { model: esc.compacta ? esc.opcoes.filter(function (o) { return String(o.v) === String(esc.atual) }) : esc.opcoes
+      Repeater { model: esc.opcoes
         Rectangle { required property var modelData
           width: modelData.t === "" ? 64 : Math.max(88, rot.implicitWidth + 28 + (modelData.c ? 26 : 0)); height: 48; radius: 16
           color: String(esc.atual) === String(modelData.v) ? bar.cPine : bar.cCartao
           Row { anchors.centerIn: parent; spacing: 8
             Rectangle { visible: !!modelData.c; width: modelData.t === "" ? 28 : 18; height: width; radius: width / 2; color: modelData.c ? modelData.c : "transparent"
               border.width: modelData.t === "" && String(esc.atual) === String(modelData.v) ? 3 : 0; border.color: bar.cTexto }
-            Txt { id: rot; visible: modelData.t !== ""; text: modelData.t + (esc.compacta ? "  \uf078" : ""); font.pixelSize: Visual.fs(17) } }
-          MouseArea { anchors.fill: parent; onClicked: { if (esc.compacta) esc.aberta = true; else { esc.aberta = false; bar.visual(esc.chave, modelData.v) } } } } } }
+            Txt { id: rot; visible: modelData.t !== ""; text: modelData.t; font.pixelSize: Visual.fs(17) } }
+          MouseArea { anchors.fill: parent; onClicked: bar.visual(esc.chave, modelData.v) } } } }
   }
 
   component Ajuste: Column {           // slider numérico: grava ao soltar; ↺ volta ao padrão
