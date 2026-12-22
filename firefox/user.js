@@ -24,3 +24,13 @@ user_pref("browser.gesture.pinch.out", "cmd_fullZoomEnlarge");
 
 // barras de rolagem finas, mais faceis de arrastar com o dedo
 user_pref("ui.useOverlayScrollbars", 1);
+
+// desempenho (Betterfox/Fastfox, sem o que gasta dados a mais)
+user_pref("gfx.content.skia-font-cache-size", 20);
+user_pref("content.notify.interval", 100000);
+user_pref("image.mem.decode_bytes_at_a_time", 32768);
+user_pref("network.buffer.cache.size", 65535);
+user_pref("network.buffer.cache.count", 48);
+user_pref("network.http.max-persistent-connections-per-server", 10);
+user_pref("network.http.request.max-start-delay", 5);
+user_pref("network.dnsCacheExpiration", 3600);

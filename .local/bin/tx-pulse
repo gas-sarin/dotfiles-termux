@@ -1,0 +1,12 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# tx-pulse: sobe o pulseaudio se não responder, limpando antes a sobra em $TMPDIR (não é /tmp).
+T="${TMPDIR:-$PREFIX/tmp}"
+exec 7>"$HOME/.cache/tx-pulse.lock"; flock -n 7 || exit 0
+timeout 3 pactl info >/dev/null 2>&1 && exit 0
+pkill -x pulseaudio 2>/dev/null; sleep 0.3
+pkill -9 -x pulseaudio 2>/dev/null && sleep 0.3
+rm -rf "$T"/pulse "$T"/pulse-*
+find "$HOME/.config/pulse" -maxdepth 1 -name '*-runtime' -type l -delete 2>/dev/null
+mkdir -p "$HOME/.tx-home"; L="$HOME/.tx-home/pulse.log"
+pulseaudio -D --exit-idle-time=-1 --log-target="file:$L" \
+  --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" >>"$L" 2>&1 7>&-

@@ -48,6 +48,7 @@ Singleton {
     { t: "janela p/ seguinte", v: "mover_prox" }, { t: "janela p/ anterior", v: "mover_ant" },
     { t: "painel", v: "painel" }, { t: "menu de apps", v: "apps" }, { t: "notificações", v: "notif" }, { t: "tarefas", v: "tarefas" },
     { t: "teclado", v: "teclado" }, { t: "terminal", v: "terminal" }, { t: "configurações", v: "config" },
+    { t: "lanterna", v: "lanterna" }, { t: "print da tela", v: "captura" }, { t: "tela cheia", v: "tela_cheia" }, { t: "janela flutuante", v: "flutuar" },
     { t: "nenhuma", v: "nenhum" }]
 
   readonly property var lista: [
@@ -105,6 +106,10 @@ Singleton {
     o("gestos", "3 dedos para baixo", "g_down", gestoAcoes),
     o("gestos", "3 dedos para a esquerda", "g_left", gestoAcoes),
     o("gestos", "3 dedos para a direita", "g_right", gestoAcoes),
+    o("gestos", "3 dedos para cima, duas vezes", "g_up2", gestoAcoes),
+    o("gestos", "3 dedos para baixo, duas vezes", "g_down2", gestoAcoes),
+    o("gestos", "3 dedos para a esquerda, duas vezes", "g_left2", gestoAcoes),
+    o("gestos", "3 dedos para a direita, duas vezes", "g_right2", gestoAcoes),
     // ---- notificações ----
     o("captura", "esperar antes do print", "cap_espera", [{ t: "não", v: 0 }, { t: "3 s", v: 3 }, { t: "5 s", v: 5 }, { t: "10 s", v: 10 }]),
     o("captura", "barra no print", "cap_barra", [{ t: "mostrar", v: 1 }, { t: "esconder", v: 0 }]),

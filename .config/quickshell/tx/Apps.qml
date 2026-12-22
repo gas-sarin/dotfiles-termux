@@ -40,7 +40,7 @@ Item {
     return r
   }
 
-  onAtivoChanged: if (ativo) { campo.text = ""; ler.running = true; campo.forceActiveFocus() }
+  onAtivoChanged: if (ativo) { campo.text = ""; ler.running = true; atualiza.running = true; campo.forceActiveFocus() }
   Component.onCompleted: atualiza.running = true   // refaz o cache se instalou app novo
 
   Process { id: atualiza; command: ["sh", "-c", "tx-ctl apps >/dev/null 2>&1"]; onExited: ler.running = true }

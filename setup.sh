@@ -35,7 +35,7 @@ for pkg in \
   pulseaudio papirus-icon-theme ttf-nerd-fonts-symbols fontconfig fontconfig-utils \
   firefox pcmanfm mpv imagemagick jq ripgrep git curl unzip \
   procps util-linux coreutils \
-  clang make pkg-config pango libcairo libxkbcommon \
+  ffmpeg clang make pkg-config pango libcairo libxkbcommon \
   libxcb xcb-util-wm xcb-util-renderutil termux-gui-c \
   vulkan-loader-generic mesa libdrm cjson libandroid-wordexp \
   pcre2 libpixman libandroid-stub glib harfbuzz wlroots; do
@@ -125,6 +125,7 @@ done
 for w in wallpaper wallpaper-land; do [ -e "$R/.config/$w" ] && [ ! -e "$HOME/.config/$w" ] && cp -r "$R/.config/$w" "$HOME/.config/$w"; done
 mkdir -p "$HOME/.config/wallpapers-h" "$HOME/.config/wallpapers-v"
 mkdir -p "$HOME/.cache/tx" "$HOME/.tx-home"
+bash "$HOME/.local/bin/tx-mp4gif"
 chmod +x "$HOME/.tx-start.sh" "$HOME"/.local/bin/tx-* 2>/dev/null
 # comandos no PATH do Termux: symlinks em $PREFIX/bin (o shell não tem
 # ~/.local/bin no PATH, e o mango chama o tx-ctl por caminho absoluto)

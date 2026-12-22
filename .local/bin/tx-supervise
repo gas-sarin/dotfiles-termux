@@ -141,7 +141,7 @@ while :; do
       if ! alive pulseaudio; then
         if due pulse; then
           crash pulse "processo sumiu"
-          bg pulseaudio -D --exit-idle-time=-1 --log-target="file:$H/pulse.log" --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1"
+          bg "$HOME/.local/bin/tx-pulse"
         fi
       elif [ "$SLOW" = 1 ]; then
         if timeout 4 pactl info >/dev/null 2>&1; then BADP=0
