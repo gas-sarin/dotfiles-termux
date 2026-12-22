@@ -175,7 +175,7 @@ say "captura de tela: grim e wf-recorder (só se faltarem)"
 if [ "$SKIP_PKGS" != 1 ]; then
   for p in grim wf-recorder; do command -v $p >/dev/null || pkg install -y $p >/dev/null 2>&1 || true; done
   if ! command -v grim >/dev/null || ! command -v wf-recorder >/dev/null; then
-    for p in ffmpeg libpng libpixman libgbm libdrm pulseaudio wayland-protocols; do pkg install -y $p >/dev/null 2>&1 || echo "AVISO: pacote $p"; done
+    for p in ffmpeg libpng libpixman mesa-dev libdrm pulseaudio libwayland-protocols; do pkg install -y $p >/dev/null 2>&1 || echo "AVISO: pacote $p"; done
   fi
 fi
 command -v grim >/dev/null || build_src grim https://github.com/emersion/grim.git v1.4.0 \
