@@ -1,7 +1,0 @@
-#!/usr/bin/env python3
-# tx-kbdfix <titulo> <altura>
-# No X11/i3 isto reposicionava os painéis acima do svkbd. No Wayland os painéis
-# do Quickshell são layer-shell ancorados e o wvkbd cuida do próprio espaço,
-# então não há nada a mover. Mantido como no-op para compatibilidade.
-import sys
-sys.exit(0)

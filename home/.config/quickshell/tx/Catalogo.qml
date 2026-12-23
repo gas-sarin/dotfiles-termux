@@ -133,6 +133,10 @@ Singleton {
     s("painel", "opacidade dos cards", "p_cartao_opac", 20, 100, 5, "%", "transparencia vidro"),
     s("painel", "cantos dos cards", "p_cartao_raio", 0, 32, 2, " px", "arredondado raio"),
     s("painel", "borda dos cards", "p_cartao_borda", 0, 4, 1, " px"),
+    s("painel", "menu de apps: largura em paisagem", "apps_larg", 40, 100, 5, "%", "grade tamanho"),
+    s("painel", "menu de apps: altura em paisagem", "apps_alt", 40, 100, 5, "%", "grade tamanho"),
+    s("painel", "menu de apps: colunas em paisagem", "apps_col", 3, 10, 1, "", "grade"),
+    s("painel", "menu de apps: tamanho do ícone", "apps_icone", 36, 80, 4, " px", "grade"),
     // ---- toque e texto ----
     o("toque", "vibrar ao tocar nos botões", "vibra", sn, "haptico feedback"),
     s("toque", "duração da vibração", "vibra_ms", 10, 80, 5, " ms", "haptico"),
@@ -141,6 +145,7 @@ Singleton {
     o("teclado", "mostrar e esconder sozinho ao focar um campo de texto", "kb_auto", sn, "automatico auto foco input method"),
     o("teclado", "quando aparece", "kb_overlay", [{ t: "empurra as janelas", v: 0 }, { t: "sobrepõe as janelas", v: 1 }], "exclusivo zona sobrepor"),
     s("teclado", "altura (% da tela)", "kb_altura", 28, 46, 2, "%", "tamanho"),
+    s("teclado", "vão do teclado dividido em paisagem (0 = inteiro)", "kb_vao", 0, 40, 5, "%", "split separado meio"),
     s("teclado", "tamanho das letras", "kb_fonte", 16, 30, 1, " pt", "fonte"),
     s("teclado", "opacidade do fundo", "kb_opac", 40, 100, 5, "%", "transparencia vidro"),
     o("teclado", "vibrar ao digitar", "kb_vibra", sn, "haptico feedback"),

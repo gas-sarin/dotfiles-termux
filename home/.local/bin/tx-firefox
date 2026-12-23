@@ -5,7 +5,7 @@
 # uso: tx-firefox
 set -u
 SRC="${TX_FIREFOX_PREFS:-$HOME/.config/tx/firefox-user.js}"
-[ -f "$SRC" ] || SRC="$HOME/dotfiles-termux/firefox/user.js"
+[ -f "$SRC" ] || SRC="$HOME/src/dotfiles-termux/home/.config/tx/firefox-user.js"
 if [ ! -f "$SRC" ]; then
   echo "tx-firefox: nao achei $SRC (rode o setup.sh)" >&2
   exit 1

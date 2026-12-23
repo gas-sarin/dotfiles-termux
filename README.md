@@ -4,25 +4,24 @@ Desktop para Android/Termux rodando **mango** (Wayland) com **GPU via
 AHardwareBuffer**: barra e painéis em Quickshell, wallpaper com transição,
 teclado virtual (wvkbd) e terminal foot transparente.
 
-A branch `main` mantém a versão X11 (Termux:X11 + i3). Esta branch é o
-Wayland nativo, desenhado direto na tela do app `tx-home`.
+O código fica em `home/` (vai para o `$HOME`), `wvkbd/` (patch do teclado),
+`prebuilt/`, `shim/` e `dev/` (ferramentas de teste).
 
 ## Instalação (usuário novo)
 
 1. Instale o app **tx-home** no Android:
-   https://github.com/Cosmic-BitFlip/tx-home
+   https://github.com/gas-sarin/tx-home
 2. No Termux (F-Droid, Android 10+):
 
 ```sh
 pkg update
-git clone -b mango https://github.com/Cosmic-BitFlip/dotfiles-termux
+git clone https://github.com/gas-sarin/dotfiles-termux
 bash dotfiles-termux/setup.sh
 tx-wayland
 ```
 
 3. Toque em **Home** no app. A tela Wayland abre com a barra e os painéis.
    O `tx-wayland` já grava `~/.tx-home/session` para a Home abrir o Wayland.
-   Para voltar ao X11 depois: `printf 'x11\n' > ~/.tx-home/session`.
 
 O `setup.sh` instala os pacotes, a fonte JetBrainsMono Nerd Font e os
 binários prontos de `prebuilt/`:
@@ -31,7 +30,7 @@ binários prontos de `prebuilt/`:
 | --- | --- |
 | `mango` + `libwlroots`/`libscenefx` | `$PREFIX/lib/mango-termux/` |
 | `mmsg` (IPC do compositor) | `$PREFIX/bin/` |
-| `wvkbd-mobintl` (teclado, layout do svkbd + patch memfd) | `$PREFIX/bin/` |
+| `wvkbd-mobintl` (teclado) | `$PREFIX/bin/` |
 
 Ele também copia as configurações para `~/.config`, cria os atalhos em
 `$PREFIX/bin` (`tx-ctl`, `tx-tema`, `tx-visual`, `tx-wayland`, ...) e gera o
@@ -120,17 +119,17 @@ Logs: `~/.tx-home/wayland.log` (compositor), `~/.tx-home/qs.log` (barra).
 
 ## Desenvolvimento sem a tela do app
 
-`tools/headless.sh` sobe um host Wayland falso (`tools/txhost.c`) + mango +
+`dev/headless.sh` sobe um host Wayland falso (`dev/txhost.c`) + mango +
 Quickshell em um framebuffer, com screenshot e toque:
 
 ```sh
-tools/headless.sh start 720 1640
-tools/headless.sh shot tela          # salva $TMPDIR/txtest/tela.png
-tools/headless.sh tap 360 900
-tools/headless.sh ipc call panel walltab
-tools/headless.sh stop
+dev/headless.sh start 720 1640
+dev/headless.sh shot tela          # salva $TMPDIR/txtest/tela.png
+dev/headless.sh tap 360 900
+dev/headless.sh ipc call panel walltab
+dev/headless.sh stop
 ```
 
-`tools/pix.py` analisa os PPM (cores por linha, diferença entre capturas) e
-`tools/pixrows.py` acha as áreas com fotos — útil para validar layout sem
+`dev/pix.py` analisa os PPM (cores por linha, diferença entre capturas) e
+`dev/pixrows.py` acha as áreas com fotos — útil para validar layout sem
 depender de olhar a imagem.

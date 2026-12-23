@@ -1740,8 +1740,10 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: janelaApps.visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     anchors { top: true; left: true; right: true }
-    margins { top: 0; left: Visual.margem; right: Visual.margem }
-    implicitHeight: 700
+    readonly property bool deitado: !!screen && screen.width > screen.height
+    readonly property int lado: deitado ? Math.round(screen.width * (100 - Visual.apps_larg) / 200) : 0
+    margins { top: 0; left: Visual.margem + lado; right: Visual.margem + lado }
+    implicitHeight: deitado ? Math.min(700, Math.round(screen.height * Visual.apps_alt / 100)) : 700
     exclusiveZone: 0
     focusable: true
     visible: bar.appsAberto
@@ -1753,6 +1755,7 @@ PanelWindow {
         anchors.fill: parent; anchors.margins: 12
         source: "Apps.qml"
         onLoaded: { item.fonte = bar.fonte
+          item.deitado = Qt.binding(function () { return janelaApps.deitado })
           item.cTexto = Qt.binding(function () { return bar.cTexto }); item.cCartao = Qt.binding(function () { return bar.cCartao })
           item.cRose = Qt.binding(function () { return bar.cRose }); item.cPine = Qt.binding(function () { return bar.cPine })
           item.cSub = Qt.binding(function () { return bar.cSub }) }

@@ -79,10 +79,72 @@ index 060cb00..af2416a 100644
  uint32_t setup_buffer(struct drwsurf *ds, struct drwbuf *db);
  
 diff --git a/keyboard.c b/keyboard.c
-index ea3be7e..88fb563 100644
+index ea3be7e..d920b21 100644
 --- a/keyboard.c
 +++ b/keyboard.c
-@@ -678,6 +678,32 @@ kbd_draw_key(struct kbd *kb, struct key *k, enum key_draw_type type)
+@@ -4,6 +4,9 @@
+ #include <stdio.h>
+ #include <sys/mman.h>
+ #include <ctype.h>
++#include <signal.h>
++#include <stdlib.h>
++#include <unistd.h>
+ #include <time.h>
+ #include "keyboard.h"
+ #include <linux/input-event-codes.h>
+@@ -205,12 +208,14 @@ kbd_init(struct kbd *kb, struct layout *layouts, char *layer_names_list,
+ }
+ 
+ void
+-kbd_init_layout(struct layout *l, uint32_t width, uint32_t height)
++kbd_init_layout(struct layout *l, uint32_t width, uint32_t height,
++                uint32_t gap)
+ {
+     uint32_t x = 0, y = 0;
+     uint8_t rows = kbd_get_rows(l);
+ 
+     l->keyheight = height / rows;
++    width -= gap; /* as teclas dividem o que sobra do vao */
+ 
+     struct key *k = l->keys;
+     double rowlength = kbd_get_row_length(k);
+@@ -231,6 +236,17 @@ kbd_init_layout(struct layout *l, uint32_t width, uint32_t height)
+                 k->w++;
+                 x++;
+             }
++            if (gap) {
++                /* tx: teclado dividido. A tecla vai para o lado onde esta o
++                 * seu centro; uma tecla larga sobre o meio (espaco) estica
++                 * por cima do vao e fica ao alcance dos dois polegares. */
++                double mid = rowlength / 2;
++                double start = rowwidth - k->width;
++                if (k->width >= 2 && start < mid && rowwidth > mid)
++                    k->w += gap;
++                else if (start + k->width / 2 > mid)
++                    k->x += gap;
++            }
+         }
+         k->h = l->keyheight;
+         k++;
+@@ -539,6 +555,17 @@ kbd_press_key(struct kbd *kb, struct key *k, uint32_t time)
+             }
+         }
+         break;
++    case Hide: {
++        /* tx: esconde pelo proprio teclado. O SIGUSR1 vai pro signalfd do main.c;
++         * o arquivo kbd e o estado "visivel" que o tx-ctl usa para alternar. */
++        const char *xc = getenv("XDG_CACHE_HOME"), *hm = getenv("HOME");
++        char pth[512] = "";
++        if (xc && *xc) snprintf(pth, sizeof pth, "%s/tx/kbd", xc);
++        else if (hm) snprintf(pth, sizeof pth, "%s/.cache/tx/kbd", hm);
++        if (pth[0]) unlink(pth);
++        kill(getpid(), SIGUSR1);
++        break;
++    }
+     case Copy:
+         // copy code as unicode chr by setting a temporary keymap
+         kb->last_swipe = kb->last_press = k;
+@@ -678,6 +705,32 @@ kbd_draw_key(struct kbd *kb, struct key *k, enum key_draw_type type)
                    KBD_KEY_BORDER, label, scheme->font_description);
      }
  
@@ -115,7 +177,7 @@ index ea3be7e..88fb563 100644
  
      if (kb->show_popup && (type == Press || type == Unpress)) {
          kbd_clear_last_popup(kb);
-@@ -737,7 +763,8 @@ kbd_resize(struct kbd *kb, struct layout *layouts, uint8_t layoutcount)
+@@ -737,7 +790,8 @@ kbd_resize(struct kbd *kb, struct layout *layouts, uint8_t layoutcount)
              layoutcount);
  
      drwsurf_resize(kb->surf, kb->w, kb->h, kb->scale);
@@ -125,11 +187,29 @@ index ea3be7e..88fb563 100644
      for (int i = 0; i < layoutcount; i++) {
          if (kb->debug) {
              if (layouts[i].name)
+@@ -747,7 +801,8 @@ kbd_resize(struct kbd *kb, struct layout *layouts, uint8_t layoutcount)
+                 fprintf(stderr, "Initialising unnamed layout %d, keymap %s\n",
+                         i, layouts[i].keymap_name);
+         }
+-        kbd_init_layout(&layouts[i], kb->w, kb->h);
++        kbd_init_layout(&layouts[i], kb->w, kb->h,
++                        kb->landscape ? kb->w * kb->split / 100 : 0);
+     }
+     kbd_draw_layout(kb);
+ }
 diff --git a/keyboard.h b/keyboard.h
-index f1cf4c0..69bdcea 100644
+index f1cf4c0..dc1fa03 100644
 --- a/keyboard.h
 +++ b/keyboard.h
-@@ -56,9 +56,11 @@ struct clr_scheme {
+@@ -24,6 +24,7 @@ enum key_type {
+ 	NextLayer, // Layout switch to the next layout in the layers sequence
+ 	Compose,   // Compose modifier key, switches to a specific associated layout
+ 	           // upon next keypress
++	Hide,      // tx: esconde o teclado (como o SIGUSR1) e limpa o estado do tx-ctl
+ 	EndRow,    // Incidates the end of a key row
+ 	Last,      // Indicated the end of a layout
+ };
+@@ -56,9 +57,11 @@ struct clr_scheme {
  	Color text;
  	Color text_press;
  	Color text_swipe;
@@ -141,7 +221,7 @@ index f1cf4c0..69bdcea 100644
  };
  
  struct key {
-@@ -79,6 +81,8 @@ struct key {
+@@ -79,6 +82,8 @@ struct key {
  	  shift_code;            /* shift_code: secondary scancode */
  	uint8_t scheme;          // index of the scheme to use
  	bool reset_mod;          /* reset modifiers when clicked */
@@ -150,11 +230,29 @@ index f1cf4c0..69bdcea 100644
  
  	// actual coordinates on the surface (pixels), will be computed automatically
  	// for all keys
+@@ -108,6 +113,7 @@ struct kbd {
+ 	double scale;
+ 	double preferred_scale, preferred_fractional_scale;
+ 	bool landscape;
++	uint32_t split; /* tx: vao central em paisagem, % da largura */
+ 	bool shift_space_is_tab;
+ 	bool exclusive;
+ 	uint8_t mods;
+@@ -139,7 +145,8 @@ void draw_over_inset(struct drwsurf *ds, uint32_t x, uint32_t y, uint32_t width,
+ 
+ void kbd_init(struct kbd *kb, struct layout *layouts,
+               char *layer_names_list, char *landscape_layer_names_list);
+-void kbd_init_layout(struct layout *l, uint32_t width, uint32_t height);
++void kbd_init_layout(struct layout *l, uint32_t width, uint32_t height,
++                     uint32_t gap);
+ struct key *kbd_get_key(struct kbd *kb, uint32_t x, uint32_t y);
+ size_t kbd_get_layer_index(struct kbd *kb, struct layout *l);
+ void kbd_unpress_key(struct kbd *kb, uint32_t time);
 diff --git a/layout.mobintl.h b/layout.mobintl.h
-index d42c19f..2307de7 100644
+index d42c19f..3efb28f 100644
 --- a/layout.mobintl.h
 +++ b/layout.mobintl.h
-@@ -173,74 +173,58 @@ static struct layout layouts[NumLayouts] = {
+@@ -173,74 +173,60 @@ static struct layout layouts[NumLayouts] = {
   * - layout: layout to switch to when key is pressed
   */
  static struct key keys_full[] = {
@@ -168,6 +266,7 @@ index d42c19f..2307de7 100644
 +  {"Tab", "Tab", 1.0, Code, KEY_TAB, .scheme = 1},
 +  {"Ctrl", "Ctrl", 1.0, Mod, Ctrl, .scheme = 1},
 +  {"Alt", "Alt", 1.0, Mod, Alt, .scheme = 1},
++  {"Cmp", "Cmp", 1.0, Compose, .scheme = 1},
    {"←", "←", 1.0, Code, KEY_LEFT, .scheme = 1},
 +  {"↓", "↓", 1.0, Code, KEY_DOWN, .scheme = 1},
 +  {"↑", "↑", 1.0, Code, KEY_UP, .scheme = 1},
@@ -265,15 +364,29 @@ index d42c19f..2307de7 100644
 -  {"Enter", "Enter", 1.5, Code, KEY_ENTER, .scheme = 1},
 -
 -  /* end of layout */
++  {"▾", "▾", 1.0, Hide, .scheme = 1},
 +  {"?123", "?123", 1.5, NextLayer, .scheme = 1},
 +  {",", ",", 1.0, Code, KEY_COMMA},
-+  {"", "", 5.0, Code, KEY_SPACE},
++  {"", "", 4.0, Code, KEY_SPACE},
 +  {".", ".", 1.0, Code, KEY_DOT},
 +  {"↲ Enter", "↲ Enter", 1.5, Code, KEY_ENTER, .scheme = 1},
    {"", "", 0.0, Last},
  };
  
-@@ -319,61 +303,58 @@ static struct key keys_full_wide[] = {
+@@ -307,10 +293,11 @@ static struct key keys_full_wide[] = {
+   {"⌫", "⌫", 1.5, Code, KEY_BACKSPACE, .scheme = 1},
+   {"", "", 0.0, EndRow},
+ 
++  {"▾", "▾", 1.0, Hide, .scheme = 1},
+   {"⌨͕", "⌨͔", 1.5, NextLayer, .scheme = 1},
+   {"Cmp", "Cmp", 1.0, Compose, .scheme = 1},
+   {",", "'", 1.0, Code, KEY_COMMA, &layouts[ComposeMath]},
+-  {"", "Tab", 4.0, Code, KEY_SPACE},
++  {"", "Tab", 3.0, Code, KEY_SPACE},
+   {".", "?", 1.0, Code, KEY_DOT, &layouts[ComposePunctuation]},
+   {"Enter", "Enter", 1.5, Code, KEY_ENTER, .scheme = 1},
+ 
+@@ -319,61 +306,59 @@ static struct key keys_full_wide[] = {
  };
  
  static struct key keys_special[] = {
@@ -293,8 +406,8 @@ index d42c19f..2307de7 100644
 -  {"⇊", "⇊", 1.0, Code, KEY_PAGEDOWN, .scheme = 1},
 -  {"⇤", "⇤", 1.0, Code, KEY_HOME, .scheme = 1},
 -  {"⇥", "⇥", 1.0, Code, KEY_END, .scheme = 1},
-   {"", "", 0.0, EndRow},
- 
+-  {"", "", 0.0, EndRow},
+-
 -  {"1", "!", 1.0, Code, KEY_1},
 -  {"2", "@", 1.0, Code, KEY_2},
 -  {"3", "#", 1.0, Code, KEY_3},
@@ -305,8 +418,8 @@ index d42c19f..2307de7 100644
 -  {"8", "*", 1.0, Code, KEY_8},
 -  {"9", "(", 1.0, Code, KEY_9, &layouts[ComposeBracket]},
 -  {"0", ")", 1.0, Code, KEY_0, &layouts[ComposeBracket]},
--  {"", "", 0.0, EndRow},
--
+   {"", "", 0.0, EndRow},
+ 
 -  {"CpL", "CpL", 1.0, Mod, CapsLock, .scheme = 1},
 -  {"Sup", "Sup", 1.0, Mod, Super, .scheme = 1},
 -  {"`", "~", 1.0, Code, KEY_GRAVE},
@@ -369,15 +482,16 @@ index d42c19f..2307de7 100644
 -  {"Enter", "Enter", 2.0, Code, KEY_ENTER, .scheme = 1},
 -
 -  /* end of layout */
++  {"▾", "▾", 1.0, Hide, .scheme = 1},
 +  {"ABC", "ABC", 1.5, BackLayer, .scheme = 1},
 +  {",", ",", 1.0, Code, KEY_COMMA},
-+  {"", "", 5.0, Code, KEY_SPACE},
++  {"", "", 4.0, Code, KEY_SPACE},
 +  {".", ".", 1.0, Code, KEY_DOT},
 +  {"↲ Enter", "↲ Enter", 1.5, Code, KEY_ENTER, .scheme = 1},
    {"", "", 0.0, Last},
  };
  
-@@ -1057,22 +1038,57 @@ static struct key keys_emoji[] = {
+@@ -1057,22 +1042,57 @@ static struct key keys_emoji[] = {
  };
  
  static struct key keys_nav[] = {
@@ -447,7 +561,7 @@ index d42c19f..2307de7 100644
  };
  
 diff --git a/main.c b/main.c
-index 221fecc..14ca2b0 100644
+index 221fecc..ddd0f2a 100644
 --- a/main.c
 +++ b/main.c
 @@ -632,28 +632,36 @@ layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *surface,
@@ -505,7 +619,7 @@ index 221fecc..14ca2b0 100644
      zwlr_layer_surface_v1_ack_configure(surface, serial);
  
      kbd_resize(&keyboard, layouts, NumLayouts);
-@@ -713,6 +721,10 @@ usage(char *argv0)
+@@ -713,10 +721,15 @@ usage(char *argv0)
              "  --text-swipe [rrggbb|aa]    - Set color of text on swiped keys\n");
      fprintf(stderr,
              "  --text-swipe-sp [rrggbb|aa] - Set color of text on swiped special keys\n");
@@ -516,7 +630,12 @@ index 221fecc..14ca2b0 100644
      fprintf(stderr,
              "  --list-layers      - Print the list of available layers\n");
      fprintf(stderr,
-@@ -1063,6 +1075,20 @@ main(int argc, char **argv)
+             "  -l                 - Comma separated list of layers\n");
++    fprintf(stderr, "  --split [0-50]     - Middle gap in landscape, %% of width\n");
+     fprintf(stderr, "  --landscape-layers - Comma separated list of "
+                     "landscape layers\n");
+     fprintf(stderr, "  --dock [left|right|full] - Dock keyboard to left or right edge\n");
+@@ -1063,6 +1076,27 @@ main(int argc, char **argv)
                  exit(1);
              }
              set_kbd_colors(keyboard.schemes[1].text_swipe.bgra, argv[++i]);
@@ -534,10 +653,17 @@ index 221fecc..14ca2b0 100644
 +                exit(1);
 +            }
 +            set_kbd_colors(keyboard.schemes[1].text_hint.bgra, argv[++i]);
++        } else if (!strcmp(argv[i], "--split")) {
++            if (i >= argc - 1) {
++                usage(argv[0]);
++                exit(1);
++            }
++            int pct = atoi(argv[++i]);
++            keyboard.split = pct < 0 ? 0 : pct > 50 ? 50 : pct;
          } else if (!strcmp(argv[i], "-H")) {
              if (i >= argc - 1) {
                  usage(argv[0]);
-@@ -1271,6 +1297,10 @@ main(int argc, char **argv)
+@@ -1271,6 +1305,10 @@ main(int argc, char **argv)
      for (i = 0; i < countof(schemes); i++) {
          schemes[i].font_description =
              pango_font_description_from_string(schemes[i].font);
@@ -548,3 +674,69 @@ index 221fecc..14ca2b0 100644
      }
  
      if (!hidden)
+diff --git a/shm_open.c b/shm_open.c
+index 5fce946..70d6775 100644
+--- a/shm_open.c
++++ b/shm_open.c
+@@ -1,10 +1,18 @@
+-#define _POSIX_C_SOURCE 200112L
++#define _GNU_SOURCE
+ #include <errno.h>
+ #include <fcntl.h>
+ #include <sys/mman.h>
+-#include <time.h>
++#include <sys/syscall.h>
+ #include <unistd.h>
+ 
++#if defined(__ANDROID__) || defined(SYS_memfd_create)
++static int
++create_shm_file(void)
++{
++    int fd = (int)syscall(SYS_memfd_create, "wl_shm", MFD_CLOEXEC);
++    return fd;
++}
++#else
+ static void
+ randname(char *buf)
+ {
+@@ -17,7 +25,6 @@ randname(char *buf)
+         r >>= 5;
+     }
+ }
+-
+ static int
+ create_shm_file(void)
+ {
+@@ -28,27 +35,19 @@ create_shm_file(void)
+         randname(name + sizeof(name) - 7);
+         --retries;
+         fd = shm_open(name, O_RDWR | O_CREAT | O_EXCL, 0600);
+-        if (fd >= 0) {
+-            shm_unlink(name);
+-            return fd;
+-        }
++        if (fd >= 0) { shm_unlink(name); return fd; }
+     } while (retries > 0 && errno == EEXIST);
+     return -1;
+ }
++#endif
+ 
+ int
+ allocate_shm_file(size_t size)
+ {
+     int fd = create_shm_file();
+     int ret;
+-    if (fd < 0)
+-        return -1;
+-    do {
+-        ret = ftruncate(fd, size);
+-    } while (ret < 0 && errno == EINTR);
+-    if (ret < 0) {
+-        close(fd);
+-        return -1;
+-    }
++    if (fd < 0) return -1;
++    do { ret = ftruncate(fd, size); } while (ret < 0 && errno == EINTR);
++    if (ret < 0) { close(fd); return -1; }
+     return fd;
+ }

@@ -1,0 +1,91 @@
+#!/data/data/com.termux/files/usr/bin/python3
+"""tx-icones: acha o arquivo do ícone de um app.
+
+Filtro: lê "nome<TAB>comando<TAB>ícone" no stdin e troca o ícone pelo caminho.
+Ordem: Papirus-Dark, hicolor, outros temas, pixmaps; dentro do tema vale o
+SVG e depois o maior tamanho.
+"""
+import os, re, sys
+
+PREFIX = os.environ.get("PREFIX", "/data/data/com.termux/files/usr")
+HOME = os.path.expanduser("~")
+DADOS = [os.path.join(HOME, ".local/share"), os.path.join(PREFIX, "share")]
+EXT = (".svg", ".png", ".xpm")
+_indice = None
+
+
+def nota(raiz, arq):
+    """Menor é melhor: (pasta de apps, SVG, tamanho)."""
+    m = re.search(r"(\d+)x\d+|/(\d+)(?=/|$)", raiz)
+    tam = int(m.group(1) or m.group(2)) if m else 0
+    return ("apps" not in raiz.split(os.sep), not arq.endswith(".svg"), -tam)
+
+
+def pastas():
+    """Pastas em ordem de preferência."""
+    bases = [os.path.join(HOME, ".icons")] + [os.path.join(d, "icons") for d in DADOS]
+    temas = ["Papirus-Dark", "hicolor"]
+    for b in bases:
+        if os.path.isdir(b):
+            temas += [t for t in sorted(os.listdir(b)) if t not in temas]
+    for t in temas:
+        yield [os.path.join(b, t) for b in bases]
+    yield [os.path.join(d, "pixmaps") for d in DADOS] + bases
+
+
+def indice():
+    global _indice
+    if _indice is None:
+        _indice = {}
+        for grupo in pastas():
+            achados = {}
+            for g in grupo:
+                # as pastas soltas (bases) só valem pelos arquivos diretos
+                solta = g.endswith(("icons", ".icons", "pixmaps"))
+                for raiz, sub, arqs in os.walk(g):
+                    if solta:
+                        sub.clear()
+                    for a in arqs:
+                        nome, ext = os.path.splitext(a)
+                        if ext not in EXT or nome in _indice:
+                            continue
+                        cand = (nota(raiz, a), os.path.join(raiz, a))
+                        if nome not in achados or cand < achados[nome]:
+                            achados[nome] = cand
+            for nome, (_, caminho) in achados.items():
+                if os.path.exists(caminho):          # ignora link quebrado
+                    _indice[nome] = caminho
+    return _indice
+
+
+def acha(icone):
+    if not icone:
+        return ""
+    if os.path.isabs(icone):
+        return icone if os.path.isfile(icone) else ""
+    nome, ext = os.path.splitext(icone)
+    if ext not in EXT:                              # "org.foo.App" não tem extensão
+        nome = icone
+    return indice().get(nome) or indice().get(nome.lower(), "")
+
+
+def do_app(app_id):
+    """Ícone de uma janela: pelo app_id ou pelo Icon= do .desktop dele."""
+    for d in DADOS:
+        for n in (app_id, app_id.lower()):
+            try:
+                with open(os.path.join(d, "applications", n + ".desktop"), errors="replace") as f:
+                    for linha in f:
+                        if linha.startswith("Icon="):
+                            return acha(linha[5:].strip())
+            except OSError:
+                pass
+    return acha(app_id)
+
+
+if __name__ == "__main__":
+    for linha in sys.stdin:
+        c = linha.rstrip("\n").split("\t")
+        if len(c) >= 3:
+            c[2] = acha(c[2])
+        print("\t".join(c))

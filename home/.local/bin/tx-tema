@@ -2,7 +2,7 @@
 # tx-tema gen [familia/variante] | set <familia/variante> | list
 # (temas em ~/.config/themes/<familia>/<variante>.theme)
 # Gera:
-#   ~/.cache/tx/tema.json, i3-cores, Xtema   (Quickshell / X11)
+#   ~/.cache/tx/tema.json                    (Quickshell)
 #   ~/.cache/tx/mango-cores.conf             (mango, Wayland)
 T="$HOME/.cache/tx"; D="$HOME/.config/themes"
 gerar() {
@@ -11,16 +11,6 @@ gerar() {
   echo "$1" > "$T/tema"
   printf '{"nome":"%s","base":"%s","mantle":"%s","overlay":"%s","muted":"%s","subtle":"%s","text":"%s","rose":"%s","pine":"%s","foam":"%s","love":"%s","iris":"%s","gold":"%s"}\n' \
     "$1" "$base" "$mantle" "$overlay" "$muted" "$subtle" "$text" "$rose" "$pine" "$foam" "$love" "$iris" "$gold" > "$T/tema.json.tmp" && mv "$T/tema.json.tmp" "$T/tema.json"
-  printf 'set $base %s\nset $overlay %s\nset $muted %s\nset $subtle %s\nset $text %s\nset $rose %s\nset $pine %s\nset $love %s\n' \
-    "$base" "$overlay" "$muted" "$subtle" "$text" "$rose" "$pine" "$love" > "$T/i3-cores"
-  printf 'client.focused          $rose $overlay $text $pine $rose\nclient.focused_inactive $pine $base $subtle $overlay $pine\nclient.unfocused        $overlay $base $muted $overlay $overlay\nclient.urgent           $love $love $base $love $love\n' >> "$T/i3-cores"
-  for p in "windowbackground:$base" "background:$base" "foreground:$text" "shiftforeground:$rose" "shiftbackground:$base" \
-    "ABCforeground:$text" "ABCbackground:$base" "ABCshiftforeground:$rose" "ABCshiftbackground:$base" \
-    "pressbackground:$iris" "pressforeground:$base" "pressshiftbackground:$love" "pressshiftforeground:$base" \
-    "highlightbackground:$overlay" "highlightforeground:$gold" "highlightshiftbackground:$overlay" "highlightshiftforeground:$gold" \
-    "overlaybackground:$mantle" "overlayforeground:$foam" "overlayshiftbackground:$mantle" "overlayshiftforeground:$foam"; do
-    printf 'svkbd.%s: %s\n' "${p%%:*}" "${p#*:}"
-  done > "$T/Xtema"
   # ---- foot (terminal): paleta do tema + transparência ----
   local op fp
   op=$(sed -n 's/^term_opac=//p' "$HOME/.config/tx/visual" 2>/dev/null | tail -1)
@@ -76,13 +66,6 @@ aplicar() {
       timeout 2 quickshell ipc -c tx call panel tema >/dev/null 2>&1
       # o teclado virtual também segue o tema
       pgrep -x wvkbd-mobintl >/dev/null 2>&1 && "$HOME/.local/bin/tx-ctl" kbdreload >/dev/null 2>&1 ) &
-  else
-    (
-      export DISPLAY=:0 DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$HOME/.cache/tx-bus}"
-      xrdb -merge "$T/Xtema"
-      i3-msg -q reload
-      if pgrep -f svkbd-mobile-intl >/dev/null; then pkill -f svkbd-mobile-intl; sleep 0.3; nohup svkbd-mobile-intl -d >/dev/null 2>&1 & fi
-    ) >/dev/null 2>&1 &
   fi
 }
 lista() {

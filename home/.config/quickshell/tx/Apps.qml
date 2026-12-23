@@ -12,6 +12,7 @@ Item {
   property color cRose: Tema.rose
   property color cPine: Tema.pine
   property color cSub: Tema.subtle
+  property bool deitado: false
   property bool ativo: false          // o shell.qml liga quando o menu abre
   property var todos: []              // [{nome, cmd, icone}]
   property var recentes: []
@@ -68,16 +69,16 @@ Item {
   GridView {                           // grade de apps
     id: grade
     anchors { top: caixa.bottom; topMargin: 10; bottom: parent.bottom; left: parent.left; right: parent.right }
-    cellWidth: width / 4; cellHeight: 116; clip: true
+    cellWidth: width / (raiz.deitado ? Visual.apps_col : 4); cellHeight: Visual.apps_icone + 60; clip: true
     model: raiz.lista
     delegate: Item {
       required property var modelData
       width: grade.cellWidth; height: grade.cellHeight
       Column { anchors.centerIn: parent; spacing: 6
-        Item { width: 56; height: 56; anchors.horizontalCenter: parent.horizontalCenter
+        Item { width: Visual.apps_icone; height: Visual.apps_icone; anchors.horizontalCenter: parent.horizontalCenter
           Image { anchors.fill: parent; visible: modelData.icone !== ""; asynchronous: true
             source: modelData.icone !== "" ? "file://" + modelData.icone : ""
-            sourceSize.width: 112; sourceSize.height: 112 }
+            sourceSize.width: Visual.apps_icone * 2; sourceSize.height: Visual.apps_icone * 2 }
           Rectangle { anchors.fill: parent; radius: 16; color: raiz.cCartao; visible: modelData.icone === ""
             Text { anchors.centerIn: parent; text: modelData.nome.charAt(0).toUpperCase()
               font.family: raiz.fonte; font.pixelSize: Visual.fs(26); color: raiz.cRose } }

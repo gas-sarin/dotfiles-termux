@@ -1,8 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # setup.sh: instala o tx-home no Termux.
 # Esta branch (mango) usa o compositor Wayland mango com GPU (AHardwareBuffer).
-# O modo X11/lorie continua na branch "main".
-# uso: git clone https://github.com/Cosmic-BitFlip/dotfiles-termux && bash dotfiles-termux/setup.sh
+# uso: git clone https://github.com/gas-sarin/dotfiles-termux && bash dotfiles-termux/setup.sh
 #      bash setup.sh --sem-pacotes   só copia arquivos e compila o que falta (não roda pkg update/install)
 #      (também vale TX_SKIP_PKGS=1 no ambiente)
 set -u
@@ -106,27 +105,27 @@ if [ -x "$R/prebuilt/wvkbd-mobintl" ] && [ "$(cat "$R/prebuilt/wvkbd-mobintl.rev
 else
   say "wvkbd-mobintl (compilando)"
   git clone -q --depth 1 https://github.com/jjsullivan5196/wvkbd.git "$T/wvkbd" \
-    && git -C "$T/wvkbd" apply "$R/wvkbd/shm-android.patch" \
-    && git -C "$T/wvkbd" apply "$R/wvkbd/tx-keyboard.patch" \
-    && git -C "$T/wvkbd" apply "$R/wvkbd/hide-key.patch" \
+    && git -C "$T/wvkbd" apply "$R/wvkbd/tx.patch" \
     && make -C "$T/wvkbd" CC=clang LAYOUT=mobintl wvkbd-mobintl \
     && install -m755 "$T/wvkbd/wvkbd-mobintl" "$PREFIX/bin/" \
     && install -Dm755 "$T/wvkbd/wvkbd-mobintl" "$R/prebuilt/wvkbd-mobintl" && echo "$KREV" > "$R/prebuilt/wvkbd-mobintl.rev" \
     || { echo "AVISO: wvkbd falhou"; [ -x "$R/prebuilt/wvkbd-mobintl" ] && install -Dm755 "$R/prebuilt/wvkbd-mobintl" "$PREFIX/bin/wvkbd-mobintl"; }
 fi
 
+rm -f "$HOME/.cache/tx/apps.all"   # refaz a lista de apps (ícones)
 say "arquivos (backup do que existir em $B)"
-cd "$R" && find . -type f ! -path './.git/*' ! -path "./svkbd/*" ! -path "./wvkbd/*" ! -path "./prebuilt/*" ! -path "./tools/*" ! -path "./firefox/*" ! -path "./shim/*" ! -path "./docs/*" ! -path "./examples/*" ! -path './.config/wallpaper*' ! -name setup.sh ! -name .gitignore ! -name README.md | while read -r f; do
+cd "$R/home" && find . -type f ! -path './.config/wallpaper*' | while read -r f; do
   f=${f#./}; d=$HOME/$f
   [ -e "$d" ] && { mkdir -p "$B/$(dirname "$f")"; cp -p "$d" "$B/$f"; }
   mkdir -p "$(dirname "$d")"; cp -p "$f" "$d"
 done
+cd "$R"
 # wallpapers: nunca sobrescreve; os padrões só entram se não existirem, e as pastas do picker são criadas vazias
-for w in wallpaper wallpaper-land; do [ -e "$R/.config/$w" ] && [ ! -e "$HOME/.config/$w" ] && cp -r "$R/.config/$w" "$HOME/.config/$w"; done
+for w in wallpaper wallpaper-land; do [ -e "$R/home/.config/$w" ] && [ ! -e "$HOME/.config/$w" ] && cp -r "$R/home/.config/$w" "$HOME/.config/$w"; done
 mkdir -p "$HOME/.config/wallpapers-h" "$HOME/.config/wallpapers-v"
 mkdir -p "$HOME/.cache/tx" "$HOME/.tx-home"
 bash "$HOME/.local/bin/tx-mp4gif"
-chmod +x "$HOME/.tx-start.sh" "$HOME"/.local/bin/tx-* 2>/dev/null
+chmod +x "$HOME"/.local/bin/tx-* 2>/dev/null
 # comandos no PATH do Termux: symlinks em $PREFIX/bin (o shell não tem
 # ~/.local/bin no PATH, e o mango chama o tx-ctl por caminho absoluto)
 for f in "$HOME"/.local/bin/tx-* "$HOME/.local/bin/mango-gpu"; do
@@ -134,11 +133,9 @@ for f in "$HOME"/.local/bin/tx-* "$HOME/.local/bin/mango-gpu"; do
 done
 # variáveis de toque do Firefox também nos shells do Termux
 mkdir -p "$PREFIX/etc/profile.d"
-rm -f "$PREFIX/etc/profile.d/tx-mango.sh"  # XInput2 e so do X11
 # Firefox: ajustes de toque para a tela do aparelho. Aplica nos perfis que ja
 # existem; quem ainda nao abriu o Firefox roda "tx-firefox" depois.
 say "Firefox (ajustes de toque)"
-install -Dm644 "$R/firefox/user.js" "$HOME/.config/tx/firefox-user.js"
 "$HOME/.local/bin/tx-firefox" || true
 # cursor visivel (nao ha tema de cursor no Termux)
 python3 "$HOME/.local/bin/tx-cursor" || echo "AVISO: cursor nao gerado"
@@ -205,8 +202,7 @@ say "pronto!"
 cat <<'FIM'
 
   No Termux:   tx-wayland
-  No celular:  abra o app tx-home (https://github.com/Cosmic-BitFlip/tx-home)
+  No celular:  abra o app tx-home (https://github.com/gas-sarin/tx-home)
                e toque em Home. A tela Wayland abre com a barra e os painéis.
 
-  Se a sessão estiver em X11 e você quiser voltar: printf 'x11\n' > ~/.tx-home/session
 FIM

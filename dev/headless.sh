@@ -11,18 +11,18 @@
 set -u
 R=$(cd "$(dirname "$0")/.." && pwd)
 T=${TXTEST_DIR:-${TMPDIR:-$PREFIX/tmp}/txtest}
-UI="$R/.config/quickshell/tx/shell.qml"
+UI="$R/home/.config/quickshell/tx/shell.qml"
 HOSTBIN="$T/txhost"
 SOCK="$T/txwl.sock"
 export XDG_RUNTIME_DIR="$T"
 export WAYLAND_DISPLAY=wayland-0
-export PATH="$R/.local/bin:$HOME/.local/bin:$PATH"
+export PATH="$R/home/.local/bin:$HOME/.local/bin:$PATH"
 export TXWL_SHOT_DIR="$T"
 export TXWL_SOCK="$SOCK"
 
 mkhost() {
-  [ -x "$HOSTBIN" ] && [ "$HOSTBIN" -nt "$R/tools/txhost.c" ] && return 0
-  clang -O2 -o "$HOSTBIN" "$R/tools/txhost.c" -ldl || exit 1
+  [ -x "$HOSTBIN" ] && [ "$HOSTBIN" -nt "$R/dev/txhost.c" ] && return 0
+  clang -O2 -o "$HOSTBIN" "$R/dev/txhost.c" -ldl || exit 1
 }
 
 case ${1:-} in

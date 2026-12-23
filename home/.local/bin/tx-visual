@@ -2,19 +2,18 @@
 # tx-visual set <chave> <valor> | get <chave> | reset <prefixo>... | apply
 # Ajustes visuais em ~/.config/tx/visual (chave=valor).
 #   c_*  -> efeitos/efeitos de janela
-#   i3_* -> bordas/espaços (nome herdado do X11)
+#   i3_* -> bordas/espaços (nome antigo, mantido pelos ajustes salvos)
 #   blur*, curva, c_dtag, c_dmove -> desfoque e curvas do mango
 # tx-visual preset list | save <nome> | load <nome> | del <nome>   (~/.config/tx/presets)
-# No Wayland (mango) gera ~/.cache/tx/mango-visual.conf e recarrega o compositor.
-# No X11 (alternativa) gera picom.conf + i3-visual e aplica na hora.
+# Gera ~/.cache/tx/mango-visual.conf e recarrega o compositor.
 F="$HOME/.config/tx/visual"; C="$HOME/.cache/tx"
-P="$HOME/.config/picom/picom.conf"; MV="$C/mango-visual.conf"; mkdir -p "$C"
+MV="$C/mango-visual.conf"; mkdir -p "$C"
 DEF=(c_anim=1 c_open=slide-in c_odir=up c_close=slide-out c_cdir=down c_dopen=260 c_dclose=260 c_move=1 c_dtag=300 c_dmove=300
      c_raio=0 c_sombra=0 c_fade=1 c_inativa=100 c_dim=0 i3_borda=3 i3_gaps=5 i3_ext=8 term_opac=88
      blur=0 blur_cam=0 blur_rad=6 blur_pass=2 blur_eco=1 curva=padrao
      g_up=overview g_down=fechar g_left=mover_prox g_right=mover_ant g_up2=apps g_down2=nenhum g_left2=nenhum g_right2=nenhum wpanim=1
      kb_auto=1 kb_vibra=1 kb_vibra_ms=25 kb_som=0 kb_som_tipo=click kb_vol=60
-     kb_altura=36 kb_fonte=22 kb_opac=100 kb_overlay=0)
+     kb_altura=36 kb_fonte=22 kb_opac=100 kb_overlay=0 kb_vao=0)
 
 raw(){ sed -n "s/^$1=//p" "$F" 2>/dev/null | tail -1; }
 d(){ local v e; v=$(raw "$1"); [ -n "$v" ] && { echo "$v"; return; }
@@ -30,48 +29,6 @@ sig(){ [ -n "${MANGO_INSTANCE_SIGNATURE:-}" ] && { echo "$MANGO_INSTANCE_SIGNATU
 # TX_SESSION=wayland força a geração dos arquivos do mango mesmo sem o compositor
 # no ar (ex.: durante a instalação); recarregar só acontece se o socket existir.
 wayland(){ [ "${TX_SESSION:-}" = wayland ] || { [ -n "${WAYLAND_DISPLAY:-}" ] && [ -n "$(sig)" ]; }; }
-
-# ---- picom (X11) ----
-item(){
-  local x="{ triggers = [$1]; preset = \"$2\";"
-  case $2 in slide-*|fly-*) x="$x direction = \"$3\";";; appear|disappear) x="$x scale = 0.8;";; esac
-  echo "$x duration = $(dec "$4" 1000); }"
-}
-picom_gen(){
-  local a=() r=() o c s sh sr so in dm
-  if [ "$(d c_anim)" = 1 ]; then
-    o=$(d c_open); c=$(d c_close)
-    [ "$o" != none ] && a+=("$(item '"open","show"' "$o" "$(d c_odir)" "$(d c_dopen)")")
-    [ "$c" != none ] && a+=("$(item '"close","hide"' "$c" "$(d c_cdir)" "$(d c_dclose)")")
-    [ "$(d c_move)" = 1 ] && a+=('{ triggers = ["geometry"]; preset = "geometry-change"; duration = 0.150; }')
-  fi
-  case $(d c_sombra) in 1) sh=true; sr=8; so=0.45;; 2) sh=true; sr=18; so=0.6;; *) sh=false; sr=12; so=0.5;; esac
-  in=$(d c_inativa); dm=$(d c_dim)
-  { [ "$in" != 100 ] || [ "$dm" != 0 ]; } && r+=("{ match = \"!focused\"; opacity = $(dec "$in" 100); dim = $(dec "$dm" 100); }")
-  r+=("{ match = \"class_g = 'quickshell' || class_g = 'svkbd'\"; opacity = 1; dim = 0; shadow = false; corner-radius = 0; }")
-  mkdir -p "${P%/*}"
-  {
-    echo "# gerado por tx-visual (Configurações > Compositor); edições à mão se perdem"
-    echo 'backend = "xrender";'; echo 'vsync = false;'; echo 'use-damage = false;'
-    echo "fading = $(bool "$(d c_fade)"); fade-in-step = 0.07; fade-out-step = 0.07;"
-    echo "shadow = $sh; shadow-radius = $sr; shadow-opacity = $so; shadow-offset-x = -$sr; shadow-offset-y = -$sr;"
-    echo "corner-radius = $(d c_raio);"
-    [ ${#a[@]} -gt 0 ] && (IFS=,; echo "animations = ( ${a[*]} );")
-    (IFS=,; echo "rules = ( ${r[*]} );")
-  } > "$P"
-}
-reiniciar(){ pkill -x picom; sleep 0.3; picom -b 2>"$C/picom.err"; sleep 0.8; pgrep -x picom >/dev/null; }
-
-# ---- i3 (X11) ----
-i3_gen(){ printf 'default_border pixel %s\ndefault_floating_border pixel %s\ngaps inner %s\ngaps outer %s\n' \
-  "$(d i3_borda)" "$(d i3_borda)" "$(d i3_gaps)" "$(d i3_ext)" > "$C/i3-visual"; }
-i3_vivo(){
-  case $1 in
-    i3_borda) i3-msg -q "[class=\"^(?!quickshell\$|svkbd\$).*\$\"] border pixel $2" ;;
-    i3_gaps) i3-msg -q "gaps inner all set $2" ;;
-    i3_ext) i3-msg -q "gaps outer all set $2" ;;
-  esac
-}
 
 # ---- mango (Wayland) ----
 tipo(){ case $1 in appear|zoom) echo zoom;; none) echo none;; fade) echo fade;; *) echo slide;; esac; }
@@ -155,17 +112,9 @@ case $1 in
     case $k in
       term_opac) "$HOME/.local/bin/tx-tema" gen >/dev/null 2>&1 ;;
       # teclado: o que muda o aspecto/modo recria o wvkbd; som e vibracao o tx-kbdfeel le ao vivo
-      kb_auto|kb_altura|kb_fonte|kb_opac|kb_overlay) ( "$HOME/.local/bin/tx-ctl" kbdreload >/dev/null 2>&1 & ) ;;
+      kb_auto|kb_altura|kb_fonte|kb_opac|kb_overlay|kb_vao) ( "$HOME/.local/bin/tx-ctl" kbdreload >/dev/null 2>&1 & ) ;;
       c_*|i3_*|blur|blur_*|curva)
-        if wayland; then mango_gen; mango_vivo
-        else
-          case $k in c_*) picom_gen; reiniciar || {
-              echo "picom não subiu com $k=$v: $(head -c 200 "$C/picom.err")" >&2
-              if [ -n "$old" ]; then put "$k" "$old"; else sed -i "/^$k=/d" "$F"; fi
-              picom_gen; reiniciar; exit 1; } ;;
-            i3_*) i3_gen; i3_vivo "$k" "$v" ;;
-          esac
-        fi ;;
+        wayland && { mango_gen; mango_vivo; } ;;
     esac ;;
   get) d "$2" ;;
   preset)
@@ -179,7 +128,7 @@ case $1 in
       load) [ -f "$PD/$n.conf" ] || { echo "preset não existe: $3" >&2; exit 1; }
         th=$(sed -n 's/^tema=//p' "$PD/$n.conf" | tail -1)
         mkdir -p "${F%/*}"; grep -v '^tema=' "$PD/$n.conf" > "$F.t"; mv "$F.t" "$F"
-        if wayland; then mango_gen; mango_vivo; fi
+        wayland && { mango_gen; mango_vivo; }
         [ -x "$HOME/.local/bin/tx-tema" ] && "$HOME/.local/bin/tx-tema" gen >/dev/null 2>&1      # term_opac
         [ -n "$th" ] && [ -f "$HOME/.config/themes/$th.theme" ] && [ -x "$HOME/.local/bin/tx-tema" ] && "$HOME/.local/bin/tx-tema" set "$th" >/dev/null 2>&1
         timeout 3 quickshell ipc -c tx call panel visuais >/dev/null 2>&1 ;;
@@ -190,12 +139,8 @@ case $1 in
     for p in "$@"; do for e in "${DEF[@]}"; do case ${e%%=*} in $p*) put "${e%%=*}" "${e#*=}";; esac; done; done
     case " $* " in *" term_"*) "$HOME/.local/bin/tx-tema" gen >/dev/null 2>&1 ;; esac
     case " $* " in *" kb_"*) ( "$HOME/.local/bin/tx-ctl" kbdreload >/dev/null 2>&1 & ) ;; esac
-    if wayland; then mango_gen; mango_vivo
-    else
-      picom_gen; i3_gen; pgrep -x picom >/dev/null && reiniciar
-      for e in "${DEF[@]}"; do case ${e%%=*} in i3_*) i3_vivo "${e%%=*}" "${e#*=}";; esac; done
-    fi ;;
-  apply) migrar; if wayland; then mango_gen; else picom_gen; i3_gen; fi
+    if wayland; then mango_gen; mango_vivo; fi ;;
+  apply) migrar; if wayland; then mango_gen; fi
     "$HOME/.local/bin/tx-tema" gen >/dev/null 2>&1 ;;
   *) echo "uso: tx-visual set <chave> <valor> | get <chave> | reset <prefixo>... | apply | preset ..." ;;
 esac
