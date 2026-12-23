@@ -375,7 +375,7 @@ wallanim(){  # wallanim <pasta em ~/.config>: "arquivo<TAB>miniatura" dos wallpa
   local f p
   for f in "$HOME/.config/$1"/*; do
     [ -f "$f" ] && wallanimado "$f" || continue
-    case ${f##*.} in gif|GIF|apng|webp) p=$f;; *) p=$(wallposter "$f");; esac
+    case ${f##*.} in webp) p=$f;; *) p=$(wallposter "$f");; esac   # o ffmpeg nao le webp animado
     printf '%s\t%s\n' "$f" "$p"
   done
 }

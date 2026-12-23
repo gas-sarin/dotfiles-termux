@@ -509,7 +509,9 @@ PanelWindow {
       required property string filePath
       required property string fileName
       readonly property bool animado: tira.anim[filePath] !== undefined
-      readonly property string miniatura: animado ? (tira.anim[filePath] === "-" ? "" : "file://" + tira.anim[filePath]) : String(fileUrl)
+      readonly property string miniatura: animado ? (tira.anim[filePath] === "-" ? "" : "file://" + tira.anim[filePath]) : (pesado ? "" : String(fileUrl))
+      // ate a miniatura ficar pronta, nunca carregar o gif/video inteiro como preview
+      readonly property bool pesado: /\.(gif|apng|mp4|webm|mkv|mov)$/i.test(fileName)
       width: tira.larg; height: tira.alt; radius: 14; color: bar.cCartao
       border.width: 3; border.color: tira.sel === filePath ? bar.cRose : bar.cCartao
       Image { visible: cel.miniatura !== ""; anchors.fill: parent; anchors.margins: 2; source: cel.miniatura; asynchronous: true

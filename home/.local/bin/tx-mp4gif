@@ -1,16 +1,43 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# tx-mp4gif [--watch]: converte mp4 das pastas de wallpaper em gif. O mp4 vai para <pasta>/originais.
+# tx-mp4gif [--watch]: deixa os wallpapers animados leves. Converte mp4 em gif e reduz gif grande demais.
+# O original vai para <pasta>/originais. Limites: TX_GIF_LADO (px do maior lado), TX_GIF_FPS, TX_GIF_SEG.
 C="$HOME/.cache/tx"; D="$HOME/.config"; mkdir -p "$C" "$D/wallpapers-v" "$D/wallpapers-h"
+LADO=${TX_GIF_LADO:-960}; FPS=${TX_GIF_FPS:-12}; SEG=${TX_GIF_SEG:-20}
 command -v ffmpeg >/dev/null || { echo "tx-mp4gif: falta o ffmpeg"; exit 0; }
+pesado(){  # gif acima do limite de tamanho ou de quadros por segundo
+  local w h r
+  IFS=, read -r w h r < <(ffprobe -v error -select_streams v:0 -show_entries stream=width,height,avg_frame_rate -of csv=p=0 "$1" 2>/dev/null)
+  [ -n "$h" ] || return 1
+  [ "$w" -gt "$LADO" ] || [ "$h" -gt "$LADO" ] && return 0
+  local n=${r%/*} d=${r#*/}
+  [ "${d:-0}" -gt 0 ] 2>/dev/null && [ $((n / d)) -gt $((FPS + 1)) ]
+}
+gif(){  # gif <entrada> <saida>: duas passadas (paleta e depois o gif), para gastar pouca memoria
+  local vf="fps=$FPS,scale='min($LADO,iw)':'min($LADO,ih)':force_original_aspect_ratio=decrease:flags=lanczos"
+  ffmpeg -nostdin -loglevel error -y -t "$SEG" -i "$1" -vf "$vf,palettegen=stats_mode=diff" -frames:v 1 -update 1 "$C/mp4gif.png" 2>>"$C/mp4gif.log" &&
+  ffmpeg -nostdin -loglevel error -y -t "$SEG" -i "$1" -i "$C/mp4gif.png" \
+    -lavfi "$vf[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" "$2" 2>>"$C/mp4gif.log"
+}
+guardar(){  # guardar <arquivo>: move para originais/ sem sobrescrever
+  local o="${1%/*}/originais" n=${1##*/}
+  mkdir -p "$o"; [ -e "$o/$n" ] && n="$(date +%s)-$n"
+  mv "$1" "$o/$n"
+}
 converter(){
   (
     flock 6
-    for f in "$D"/wallpapers-[vh]/*.[mM][pP]4; do
+    for f in "$D"/wallpapers-[vh]/*.[mM][pP]4 "$D"/wallpapers-[vh]/*.[gG][iI][fF]; do
       [ -f "$f" ] || continue
-      g="${f%.*}.gif"; [ -e "$g" ] && g="${f%.*}-mp4.gif"
-      notify-send "Wallpaper" "convertendo ${f##*/} para gif" 2>/dev/null
-      if ffmpeg -nostdin -loglevel error -y -i "$f" "$C/mp4gif.gif" 2>>"$C/mp4gif.log"; then
-        mv "$C/mp4gif.gif" "$g" && mkdir -p "${f%/*}/originais" && mv "$f" "${f%/*}/originais/"
+      src=$f
+      case ${f,,} in
+        *.gif) pesado "$f" || continue
+               g=$f   # se o mp4 que gerou este gif ainda existe, converte dele (fica melhor)
+               m="${f##*/}"; m="${f%/*}/originais/${m%.*}.mp4"; [ -f "$m" ] && src=$m ;;
+        *) g="${f%.*}.gif"; [ -e "$g" ] && g="${f%.*}-mp4.gif" ;;
+      esac
+      notify-send "Wallpaper" "otimizando ${f##*/}" 2>/dev/null
+      if gif "$src" "$C/mp4gif.gif"; then
+        guardar "$f" && mv "$C/mp4gif.gif" "$g" || continue
         for w in "$D/tx/wall-v" "$D/tx/wall-h"; do
           [ "$(cat "$w" 2>/dev/null)" = "$f" ] && printf '%s\n' "$g" > "$w"
         done
@@ -19,6 +46,7 @@ converter(){
         rm -f "$C/mp4gif.gif"; echo "tx-mp4gif: falhou $f (veja $C/mp4gif.log)"
       fi
     done
+    rm -f "$C/mp4gif.png"
   ) 6>"$C/mp4gif.lock"
 }
 converter
