@@ -438,22 +438,26 @@ outsync(){  # iguala o output do mango a surface do app (wlr-output-management v
   [ "$m" = "$s" ] && return 0
   command -v wlr-randr >/dev/null || { olog "outsync: sem wlr-randr"; return 1; }
   [ -n "${WAYLAND_DISPLAY:-}" ] || export WAYLAND_DISPLAY=$(ls "$XDG_RUNTIME_DIR" 2>/dev/null | grep -m1 -E '^wayland-[0-9]+$')
-  n=$(wlr-randr 2>/dev/null | sed -n '1s/ .*//p')
+  n=$(timeout 4 wlr-randr 2>/dev/null | sed -n '1s/ .*//p')
   [ -n "$n" ] || { olog "outsync: wlr-randr nao listou output"; return 1; }
   set -- $s
-  olog "wlr-randr --output $n --custom-mode ${1}x${2}: $(wlr-randr --output "$n" --custom-mode "${1}x${2}" 2>&1)"
+  olog "wlr-randr --output $n --custom-mode ${1}x${2}: $(timeout 4 wlr-randr --output "$n" --custom-mode "${1}x${2}" 2>&1)"
 }
 orient(){ outsync; wallset; }
-orientwatch(){  # a cada mudanca da surface (rotacao): iguala o output e troca o wallpaper
+orientwatch(){  # mantem o output do mango igual a surface do app; troca o wallpaper quando ela muda
   [ "$WL" = 1 ] || return 0
-  local a b last cur d
+  local a b last cur fast=0 t
   while :; do
-    read -r a b < "$SURF" 2>/dev/null; cur="$a $b"
+    a= b=; read -r a b < "$SURF" 2>/dev/null; cur="$a $b"
+    # confere o tamanho REAL em toda volta, nao so quando o arquivo muda: girar e voltar
+    # enquanto o wallpaper era trocado deixava o output no tamanho antigo (tela congelada)
+    outsync
     if [ "$cur" != "$last" ]; then
-      last=$cur; olog "surface mudou: $cur"
-      for d in 0 1.2 3; do [ "$d" = 0 ] || sleep "$d"; orient; done
+      last=$cur; fast=3; olog "surface mudou: $cur"
+      wallset
     fi
-    if command -v inotifywait >/dev/null; then inotifywait -qq -t 5 -e moved_to -e create -e close_write "${SURF%/*}" 2>/dev/null; else sleep 0.15; fi
+    t=5; [ "$fast" -gt 0 ] && { t=1; fast=$((fast - 1)); }
+    if command -v inotifywait >/dev/null; then inotifywait -qq -t "$t" -e moved_to -e create -e close_write "${SURF%/*}" 2>/dev/null; else sleep "$t"; fi
   done
 }
 wallcache(){
