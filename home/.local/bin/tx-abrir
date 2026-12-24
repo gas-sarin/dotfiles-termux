@@ -1,0 +1,19 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Linux -> Android. Uso: tx-abrir [-p pacote] <link|arquivo>...
+pkg=(); [ "${1:-}" = -p ] && { pkg=(-p "$2"); shift 2; }
+vai() { ! am start "$@" "${pkg[@]}" 2>&1 | grep -q '^Error'; }
+for x in "$@"; do
+  case $x in file://*) x=$(python3 -c 'import sys,urllib.parse as u;print(u.unquote(sys.argv[1][7:]))' "$x");; esac
+  if [ -f "$x" ]; then
+    { read -r uri; read -r mime; } < <(python3 -c 'import sys,os,mimetypes as m,urllib.parse as u
+p=os.path.realpath(sys.argv[1]);print("content://com.termux.files"+u.quote(p));print(m.guess_type(p)[0] or "application/octet-stream")' "$x")
+    a=(-t "$mime" -d "$uri" --grant-read-uri-permission)
+    vai -a android.intent.action.SEND --eu android.intent.extra.STREAM "$uri" "${a[@]}" ||
+      vai -a android.intent.action.VIEW "${a[@]}"
+  elif [ ${#pkg[@]} -gt 0 ]; then
+    vai -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$x" ||
+      vai -a android.intent.action.VIEW -d "$x"
+  else
+    vai -a android.intent.action.VIEW -d "$x"
+  fi
+done

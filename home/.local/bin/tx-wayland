@@ -55,6 +55,7 @@ rm -f "$HOME/.tx-home/wayland-stopped"
 exec 9>"$HOME/.tx-home/wayland.lock"
 flock -n 9 || { echo "outro tx-wayland ja esta iniciando o mango"; exit 0; }
 export MOZ_ENABLE_WAYLAND=1
+export PATH="$HOME/.local/bin:$PATH" # o android-launch daqui recebe o "abrir com"
 if [ "${1:-}" = "--restart" ]; then
     pkill -f "$MANGOPROG" 2>/dev/null
     for _ in $(seq 1 30); do pgrep -f "$MANGOPROG" >/dev/null || break; sleep 0.1; done

@@ -206,3 +206,6 @@ cat <<'FIM'
                e toque em Home. A tela Wayland abre com a barra e os painéis.
 
 FIM
+
+# abrir com: links do Linux que vao para apps Android
+for s in whatsapp tg tel sms mailto geo market; do gio mime "x-scheme-handler/$s" tx-android-link.desktop >/dev/null 2>&1; done

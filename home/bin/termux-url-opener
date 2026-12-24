@@ -1,0 +1,7 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Android -> Linux: link ou arquivo compartilhado
+export XDG_RUNTIME_DIR="${TMPDIR:-$PREFIX/tmp}" MOZ_ENABLE_WAYLAND=1
+export WAYLAND_DISPLAY=$(ls "$XDG_RUNTIME_DIR" | grep -m1 -E '^wayland-[0-9]+$')
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$HOME/.cache/tx-bus"
+case $1 in http*) setsid -f firefox "$1" >/dev/null 2>&1 ;; *) setsid -f gio open "$1" >/dev/null 2>&1 ;; esac
+am start -n com.termux/com.termux.wayland.WaylandActivity >/dev/null 2>&1

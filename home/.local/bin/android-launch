@@ -1,0 +1,5 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# "Abrir com" num app Android: o .desktop manda o arquivo como argumento extra
+[ $# -le 1 ] && exec "$PREFIX/bin/android-launch" "$@"
+pkg=$1; shift
+exec "$HOME/.local/bin/tx-abrir" -p "$pkg" "$@"

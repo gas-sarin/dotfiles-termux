@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Abrir no Android
+Exec=tx-abrir %u
+NoDisplay=true
+MimeType=x-scheme-handler/whatsapp;x-scheme-handler/tg;x-scheme-handler/tel;x-scheme-handler/sms;x-scheme-handler/mailto;x-scheme-handler/geo;x-scheme-handler/market;
