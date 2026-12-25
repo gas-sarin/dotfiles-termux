@@ -223,7 +223,7 @@ index f1cf4c0..d080b47 100644
  size_t kbd_get_layer_index(struct kbd *kb, struct layout *l);
  void kbd_unpress_key(struct kbd *kb, uint32_t time);
 diff --git a/layout.mobintl.h b/layout.mobintl.h
-index d42c19f..06e4850 100644
+index d42c19f..ba4ac3d 100644
 --- a/layout.mobintl.h
 +++ b/layout.mobintl.h
 @@ -172,9 +172,25 @@ static struct layout layouts[NumLayouts] = {
@@ -271,7 +271,25 @@ index d42c19f..06e4850 100644
    {",", "'", 1.0, Code, KEY_COMMA, &layouts[ComposeMath]},
    {"", "Tab", 4.0, Code, KEY_SPACE},
    {".", "?", 1.0, Code, KEY_DOT, &layouts[ComposePunctuation]},
-@@ -343,26 +358,27 @@ static struct key keys_special[] = {
+@@ -319,16 +334,7 @@ static struct key keys_full_wide[] = {
+ };
+ 
+ static struct key keys_special[] = {
+-  {"Esc", "Esc", 1.0, Code, KEY_ESC, .scheme = 1},
+-  {"Alt", "Alt", 1.0, Mod, Alt, .scheme = 1},
+-  {"↑", "↑", 1.0, Code, KEY_UP, .scheme = 1},
+-  {"↓", "↓", 1.0, Code, KEY_DOWN, .scheme = 1},
+-  {"←", "←", 1.0, Code, KEY_LEFT, .scheme = 1},
+-  {"→", "→", 1.0, Code, KEY_RIGHT, .scheme = 1},
+-  {"⇈", "⇈", 1.0, Code, KEY_PAGEUP, .scheme = 1},
+-  {"⇊", "⇊", 1.0, Code, KEY_PAGEDOWN, .scheme = 1},
+-  {"⇤", "⇤", 1.0, Code, KEY_HOME, .scheme = 1},
+-  {"⇥", "⇥", 1.0, Code, KEY_END, .scheme = 1},
++  TX_TOPO(1.0),
+   {"", "", 0.0, EndRow},
+ 
+   {"1", "!", 1.0, Code, KEY_1},
+@@ -343,37 +349,36 @@ static struct key keys_special[] = {
    {"0", ")", 1.0, Code, KEY_0, &layouts[ComposeBracket]},
    {"", "", 0.0, EndRow},
  
@@ -315,8 +333,24 @@ index d42c19f..06e4850 100644
 -  {"AGr", "AGr", 1.0, Mod, AltGr, .scheme = 1},
    {"⌫", "⌫", 1.0, Code, KEY_BACKSPACE, .scheme = 1},
    {"", "", 0.0, EndRow},
+-
+-  {"Abc", "Abc", 1.0, BackLayer, .scheme = 1},
+-  {"⌨͕", "⌨͔", 1.0, NextLayer, .scheme = 1},
++  {"▾", "▾", 1.0, Hide, .scheme = 1},
++  {"⌨͕", "⌨͔", 1.5, NextLayer, .scheme = 1},
+   {",", "'", 1.0, Code, KEY_COMMA, &layouts[ComposeMath]},
+-  {"", "Tab", 4.0, Code, KEY_SPACE},
++  {"", "Tab", 3.0, Code, KEY_SPACE},
+   {".", "?", 1.0, Code, KEY_DOT, &layouts[ComposePunctuation]},
+-  {"Enter", "Enter", 2.0, Code, KEY_ENTER, .scheme = 1},
+-
+-  /* end of layout */
++  {"Abc", "Abc", 1.0, BackLayer, .scheme = 1},
++  {"↲ Enter", "↲ Enter", 1.5, Code, KEY_ENTER, .scheme = 1},
+   {"", "", 0.0, Last},
+ };
  
-@@ -1057,22 +1073,39 @@ static struct key keys_emoji[] = {
+@@ -1057,22 +1062,39 @@ static struct key keys_emoji[] = {
  };
  
  static struct key keys_nav[] = {
@@ -358,7 +392,7 @@ index d42c19f..06e4850 100644
 +  {"", "", 0.0, EndRow},
 +
 +  {"▾", "▾", 1.0, Hide, .scheme = 1},
-+  {"Abc", "Abc", 1.5, BackLayer, .scheme = 1},
++  {"⌨͕", "⌨͔", 1.5, NextLayer, .scheme = 1},
 +  {"Sup", "Sup", 1.0, Mod, Super, .scheme = 1},
 +  {"", "Tab", 2.0, Code, KEY_SPACE},
 +  {"", "Tab", 2.0, Code, KEY_SPACE},
@@ -368,7 +402,7 @@ index d42c19f..06e4850 100644
    {"", "", 0.0, Last},
  };
  
-@@ -1102,8 +1135,8 @@ static struct key keys_index[] = {
+@@ -1102,8 +1124,8 @@ static struct key keys_index[] = {
  };
  
  static struct key keys_landscape[] = {
@@ -379,7 +413,7 @@ index d42c19f..06e4850 100644
    {"q", "Q", 1.0, Code, KEY_Q, &layouts[Emoji]},
    {"w", "W", 1.0, Code, KEY_W, &layouts[ComposeW]},
    {"e", "E", 1.0, Code, KEY_E, &layouts[ComposeE]},
-@@ -1114,13 +1147,7 @@ static struct key keys_landscape[] = {
+@@ -1114,13 +1136,7 @@ static struct key keys_landscape[] = {
    {"i", "I", 1.0, Code, KEY_I, &layouts[ComposeI]},
    {"o", "O", 1.0, Code, KEY_O, &layouts[ComposeO]},
    {"p", "P", 1.0, Code, KEY_P, &layouts[ComposeP]},
@@ -393,7 +427,7 @@ index d42c19f..06e4850 100644
    {"a", "A", 1.0, Code, KEY_A, &layouts[ComposeA]},
    {"s", "S", 1.0, Code, KEY_S, &layouts[ComposeS]},
    {"d", "D", 1.0, Code, KEY_D, &layouts[ComposeD]},
-@@ -1131,11 +1158,7 @@ static struct key keys_landscape[] = {
+@@ -1131,11 +1147,7 @@ static struct key keys_landscape[] = {
    {"k", "K", 1.0, Code, KEY_K, &layouts[ComposeK]},
    {"l", "L", 1.0, Code, KEY_L, &layouts[ComposeL]},
    {"'", "\"", 1.0, Code, KEY_APOSTROPHE, &layouts[ComposeBracket]},
@@ -405,7 +439,7 @@ index d42c19f..06e4850 100644
    {"⇧", "⇫", 1.5, Mod, Shift, .scheme = 1},
    {"z", "Z", 1.0, Code, KEY_Z, &layouts[ComposeZ]},
    {"x", "X", 1.0, Code, KEY_X, &layouts[ComposeX]},
-@@ -1144,24 +1167,24 @@ static struct key keys_landscape[] = {
+@@ -1144,26 +1156,23 @@ static struct key keys_landscape[] = {
    {"b", "B", 1.0, Code, KEY_B, &layouts[ComposeB]},
    {"n", "N", 1.0, Code, KEY_N, &layouts[ComposeN]},
    {"m", "M", 1.0, Code, KEY_M, &layouts[ComposeM]},
@@ -434,14 +468,19 @@ index d42c19f..06e4850 100644
  };
  
  static struct key keys_landscape_special[] = {
+-  {"Esc", "Esc", 1.0, Code, KEY_ESC, .scheme = 1},
+-  {"", "", 0.5, Pad, .scheme = 1},
 +  TX_TOPO(1.0),
 +  {"", "", 0.0, EndRow},
-+
-   {"Esc", "Esc", 1.0, Code, KEY_ESC, .scheme = 1},
-   {"", "", 0.5, Pad, .scheme = 1},
    {"1", "!", 1.0, Code, KEY_1},
-@@ -1178,33 +1201,28 @@ static struct key keys_landscape_special[] = {
-   {"Tab", "Ins", 1.0, Code, KEY_TAB, .shift_code = KEY_INSERT, .scheme = 1},
+   {"2", "@", 1.0, Code, KEY_2},
+   {"3", "#", 1.0, Code, KEY_3},
+@@ -1174,49 +1183,39 @@ static struct key keys_landscape_special[] = {
+   {"8", "*", 1.0, Code, KEY_8},
+   {"9", "(", 1.0, Code, KEY_9, &layouts[ComposeBracket]},
+   {"0", ")", 1.0, Code, KEY_0, &layouts[ComposeBracket]},
+-  {"", "", 0.5, Pad, .scheme = 1},
+-  {"Tab", "Ins", 1.0, Code, KEY_TAB, .shift_code = KEY_INSERT, .scheme = 1},
    {"", "", 0.0, EndRow},
  
 -  {"⇈", "⇈", 1.0, Code, KEY_PAGEUP, .scheme = 1},
@@ -476,11 +515,6 @@ index d42c19f..06e4850 100644
 -  {"<", "«", 1.0, Code, KEY_COMMA, 0, AltGr},
 -  {">", "»", 1.0, Code, KEY_DOT, 0, AltGr},
 -  {"¡", "¿", 1.0, Code, KEY_MENU},
--  {",", "'", 1.0, Code, KEY_COMMA, &layouts[ComposeMath]},
--  {".", "?", 1.0, Code, KEY_DOT, &layouts[ComposePunctuation]},
--  {"/", ">", 1.0, Code, KEY_SLASH},
--  {"", "", 0.5, Pad, .scheme = 1},
--  {"⌫", "⌫", 1.5, Code, KEY_BACKSPACE, .scheme = 1},
 +  {"⇧", "⇫", 1.0, Mod, Shift, .scheme = 1},
 +  {"<", "<", 1.0, Code, KEY_COMMA, 0, Shift},
 +  {">", ">", 1.0, Code, KEY_DOT, 0, Shift},
@@ -491,9 +525,32 @@ index d42c19f..06e4850 100644
 +  {":", ":", 1.0, Code, KEY_SEMICOLON, 0, Shift},
 +  {"🙂", "🙂", 1.0, Layout, 0, &layouts[Emoji]},
 +  {"⌫", "⌫", 1.0, Code, KEY_BACKSPACE, .scheme = 1},
-   {"", "", 0.0, EndRow},
- 
++  {"", "", 0.0, EndRow},
++  {"▾", "▾", 1.0, Hide, .scheme = 1},
++  {"⌨͕", "⌨͔", 1.5, NextLayer, .scheme = 1},
+   {",", "'", 1.0, Code, KEY_COMMA, &layouts[ComposeMath]},
++  {"", "Tab", 2.0, Code, KEY_SPACE},
++  {"", "Tab", 2.0, Code, KEY_SPACE},
+   {".", "?", 1.0, Code, KEY_DOT, &layouts[ComposePunctuation]},
+-  {"/", ">", 1.0, Code, KEY_SLASH},
+-  {"", "", 0.5, Pad, .scheme = 1},
+-  {"⌫", "⌫", 1.5, Code, KEY_BACKSPACE, .scheme = 1},
+-  {"", "", 0.0, EndRow},
+-
    {"Abc", "Abc", 1.0, BackLayer, .scheme = 1},
+-  {"⌨͕", "⌨͔", 1.0, NextLayer, .scheme = 1},
+-  {"Ctr", "Ctr", 1.0, Mod, Ctrl, .scheme = 1},
+-  {"Sup", "Sup", 1.0, Mod, Super, .scheme = 1},
+-  {"", "Tab", 5.0, Code, KEY_SPACE},
+-  {"Alt", "Alt", 1.0, Mod, Alt, .scheme = 1},
+-  {"AGr", "AGr", 1.0, Mod, AltGr, .scheme = 1},
+-  {"Enter", "Enter", 2.0, Code, KEY_ENTER, .scheme = 1},
+-
+-  /* end of layout */
++  {"↲ Enter", "↲ Enter", 1.5, Code, KEY_ENTER, .scheme = 1},
+   {"", "", 0.0, Last},
+ };
+ 
 diff --git a/main.c b/main.c
 index 221fecc..54a943f 100644
 --- a/main.c
