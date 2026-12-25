@@ -202,8 +202,6 @@ pairs = [
   ("--text", g("text", "#c0caf5")), ("--text-sp", g("rose", "#7aa2f7")),
   ("--text-press", g("base", "#1a1b26")), ("--text-press-sp", g("base", "#1a1b26")),
   ("--text-swipe", g("base", "#1a1b26")), ("--text-swipe-sp", g("base", "#1a1b26")),
-  # dicas (label2 do svkbd): cor de destaque, como o azul do svkbd
-  ("--text-hint", g("foam", "#9ccfd8")), ("--text-hint-sp", g("foam", "#9ccfd8")),
 ]
 for k, v in pairs: print(k); print(v)
 PY
@@ -218,22 +216,24 @@ kbd_auto(){  # 0 se o modo automatico (wvkbd --auto) esta ligado e o binario sup
   wvkbd-mobintl --help 2>&1 | grep -q -- '--auto'
 }
 
-kbd_start(){  # teclado do tamanho do svkbd (5 linhas ~ 5/14 da tela) e com o tema
+kbd_start(){  # teclado com o tema; ajustes separados: kb_X (retrato) e kb_X_l (paisagem)
   # uso: kbd_start [hidden]  (hidden: sobe escondido; no modo auto ele aparece sozinho ao focar um campo)
-  local w h min max hp hl mode=$1 pct fonte opac a   # $1 antes do set -- abaixo
+  local w h min max hp hl mode=$1 pct pct_l fonte opac a s=   # $1 antes do set -- abaixo
   local -a au=()
   kbd_auto && au=(--auto)
   [ "$mode" = hidden ] && au+=(--hidden)
   g=$(screen); set -- $g; w=${1:-720}; h=${2:-1640}
-  if [ "$w" -gt "$h" ]; then min=$h; max=$w; else min=$w; max=$h; fi
+  if [ "$w" -gt "$h" ]; then min=$h; max=$w; s=_l; else min=$w; max=$h; fi
   pct=$(kbcfg kb_altura 36); case $pct in ''|*[!0-9]*) pct=36;; esac
   [ "$pct" -lt 25 ] && pct=25; [ "$pct" -gt 50 ] && pct=50
-  hp=$((max * pct / 100)); hl=$((min * pct / 100))
+  pct_l=$(kbcfg kb_altura_l 36); case $pct_l in ''|*[!0-9]*) pct_l=36;; esac
+  [ "$pct_l" -lt 25 ] && pct_l=25; [ "$pct_l" -gt 50 ] && pct_l=50
+  hp=$((max * pct / 100)); hl=$((min * pct_l / 100))
   # limites do padrao (36%) acompanham a altura escolhida
   [ "$hp" -lt $((320 * pct / 36)) ] && hp=$((320 * pct / 36)); [ "$hp" -gt $((760 * pct / 36)) ] && hp=$((760 * pct / 36))
-  [ "$hl" -lt $((220 * pct / 36)) ] && hl=$((220 * pct / 36)); [ "$hl" -gt $((480 * pct / 36)) ] && hl=$((480 * pct / 36))
-  fonte=$(kbcfg kb_fonte 22); case $fonte in ''|*[!0-9]*) fonte=22;; esac
-  opac=$(kbcfg kb_opac 100);  case $opac  in ''|*[!0-9]*) opac=100;; esac
+  [ "$hl" -lt $((220 * pct_l / 36)) ] && hl=$((220 * pct_l / 36)); [ "$hl" -gt $((480 * pct_l / 36)) ] && hl=$((480 * pct_l / 36))
+  fonte=$(kbcfg kb_fonte$s 22); case $fonte in ''|*[!0-9]*) fonte=22;; esac
+  opac=$(kbcfg kb_opac$s 100);  case $opac  in ''|*[!0-9]*) opac=100;; esac
   [ "$opac" -gt 100 ] && opac=100; a=$((opac * 255 / 100))
   local -a cor=() ex=(); mapfile -t cor < <(kbd_args)
   # vão central do teclado dividido (o wvkbd só aplica em paisagem)
@@ -242,7 +242,7 @@ kbd_start(){  # teclado do tamanho do svkbd (5 linhas ~ 5/14 da tela) e com o te
   # padrao: zona exclusiva (o mango encolhe as janelas lateladas acima do teclado).
   # Sobrepor as janelas: Configurações > Teclado > "sobrepor as janelas" (kb_overlay=1)
   # ou, no modo antigo, touch ~/.config/tx/kbd-overlay
-  { [ "$(kbcfg kb_overlay 0)" = 1 ] || [ -e "$HOME/.config/tx/kbd-overlay" ]; } && ex+=(--non-exclusive)
+  { [ "$(kbcfg kb_overlay$s 0)" = 1 ] || [ -e "$HOME/.config/tx/kbd-overlay" ]; } && ex+=(--non-exclusive)
   pkill -x wvkbd-mobintl 2>/dev/null
   # fonte/cantos/cores do svkbd; --no-popup evita o popup que o mango nao configura.
   # tamanho em pt (22) = mesmo que o svkbd (Xft size=22); "22px" ficava menor.

@@ -1665,7 +1665,12 @@ PanelWindow {
           onToque: Quickshell.execDetached([bar.ctl, "vibrar", String(Visual.vibra_ms)]) }
       }
       Pagina { nome: "teclado"
-        Repeater { model: Catalogo.filtrar("teclado"); Linha { required property var modelData; d: modelData } }
+        Txt { text: "retrato"; color: bar.cRose; font.pixelSize: Visual.fs(16) }
+        Repeater { model: Catalogo.filtrar("teclado").filter(e => /^kb_(overlay|altura|fonte|opac)$/.test(e.k)); Linha { required property var modelData; d: modelData } }
+        Txt { text: "paisagem"; color: bar.cRose; font.pixelSize: Visual.fs(16) }
+        Repeater { model: Catalogo.filtrar("teclado").filter(e => /_l$|^kb_vao$/.test(e.k)); Linha { required property var modelData; d: modelData } }
+        Txt { text: "geral"; color: bar.cRose; font.pixelSize: Visual.fs(16) }
+        Repeater { model: Catalogo.filtrar("teclado").filter(e => !/^kb_(overlay|altura|fonte|opac|vao)(_l)?$/.test(e.k)); Linha { required property var modelData; d: modelData } }
         Icone { glifo: "\uf0e7  testar som e vibração"; largura: cfg.cw; alto: 56; tamanho: 20; fundo: bar.cCartao
           onToque: Quickshell.execDetached([bar.ctl, "kbdteste"]) }
         Icone { glifo: "\uf11c  abrir ou fechar o teclado agora"; largura: cfg.cw; alto: 56; tamanho: 20; fundo: bar.cCartao

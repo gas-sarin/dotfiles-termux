@@ -40,9 +40,8 @@ tema/efeitos. Nada existente é perdido: o que já existir vai para
 ## O que tem na barra
 
 - **Workspaces** (pílulas/pontos/números — Ajustes › Barra).
-- **Teclado**: cópia do svkbd no wvkbd (5 fileiras, teclas chapadas, fonte
-  DejaVu Sans Bold 22 pt — o mesmo tamanho do svkbd, com as dicas `1..0`,
-  `@#$_&-+()`, etc. no canto de cada tecla). O ícone abre/fecha na hora (o
+- **Teclado**: layout do wvkbd com Esc/Tab/Ctrl/Alt/Cmp e setas em cima (teclas chapadas, fonte
+  DejaVu Sans Bold 22 pt). O ícone abre/fecha na hora (o
   processo fica vivo escondido) e a busca do Wallhaven abre o teclado sozinha.
   **Modo automático** (padrão): o wvkbd sobe escondido com `--auto` e aparece
   sozinho ao focar um campo de texto (precisa de app com text-input-v3, como
@@ -50,7 +49,7 @@ tema/efeitos. Nada existente é perdido: o que já existir vai para
   `tx-ctl kbdauto off` (ou `touch ~/.config/tx/kbd-noauto`). O botão da barra
   continua funcionando como override manual.
   **Configurações › Teclado**: automático, sobrepor/empurrar janelas, altura,
-  tamanho das letras, opacidade, **vibração** (duração) e **som** (estalo,
+  letras e opacidade (separados por retrato e paisagem), vão, **vibração** (duração) e **som** (estalo,
   macio, grave; volume). O feedback não é do wvkbd: o `tx-ctl` sobe
   `wvkbd-mobintl -o | tx-kbdfeel`, que lê cada tecla impressa e toca um clique
   (`paplay`) e vibra (com root, escreve direto no sysfs do vibrador por um shell

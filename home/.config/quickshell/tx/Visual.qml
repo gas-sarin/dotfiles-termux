@@ -110,6 +110,10 @@ Singleton {
   property int kb_altura: 36             // % do lado maior da tela
   property int kb_fonte: 22              // pt
   property int kb_vao: 0                 // % da largura: vão do teclado dividido em paisagem
+  property int kb_altura_l: 36           // os _l valem em paisagem
+  property int kb_fonte_l: 22
+  property int kb_opac_l: 100
+  property int kb_overlay_l: 0
   property int apps_larg: 100            // menu de apps em paisagem: % da largura
   property int apps_alt: 100             // menu de apps em paisagem: % da altura (máx. 700 px)
   property int apps_col: 4               // menu de apps em paisagem: colunas
@@ -140,7 +144,7 @@ Singleton {
 
   property var padroes: ({})             // cópia dos valores acima, para o botão de restaurar
   property bool reiniciaSeMudar: false
-  readonly property var chaves: ["pos", "alt", "ico", "cutout", "margem", "forma", "borda", "menu", "ws", "wsn", "wscor", "relogio", "clima", "bat", "esq_itens", "dir_itens", "accent", "opac", "opac_painel", "opac_apps", "term_opac", "praio", "fonte_pct", "trans", "blur", "blur_cam", "blur_rad", "blur_pass", "blur_eco", "anim", "curva", "transp", "c_anim", "c_open", "c_odir", "c_close", "c_cdir", "c_dopen", "c_dclose", "c_dtag", "c_dmove", "c_move", "c_raio", "c_sombra", "c_fade", "c_inativa", "c_dim", "i3_borda", "i3_gaps", "i3_ext", "g_up", "g_down", "g_left", "g_right", "g_up2", "g_down2", "g_left2", "g_right2", "notif_pos", "notif_seg", "notif_max", "notif_urg", "dnd", "wp_trans", "wp_dur", "wpanim", "wp_pausa", "wp_auto", "painel", "p_lado", "p_rotulos", "p_colunas", "p_altura", "p_gap", "p_cartao_opac", "p_cartao_raio", "p_cartao_borda", "p_aba_ini", "p_abas", "p_toggles", "p_cards", "vibra", "vibra_ms", "kb_auto", "kb_overlay", "kb_altura", "kb_fonte", "kb_opac", "kb_vibra", "kb_vibra_ms", "kb_som", "kb_som_tipo", "kb_vol", "kb_vao", "apps_larg", "apps_alt", "apps_col", "apps_icone", "negrito", "relogio_data", "notif_larg", "notif_raio", "notif_opac", "cap_fotos", "cap_videos", "cap_espera", "cap_barra", "cap_copiar", "cap_audio", "cap_fps", "cap_crf", "cap_ext"]
+  readonly property var chaves: ["pos", "alt", "ico", "cutout", "margem", "forma", "borda", "menu", "ws", "wsn", "wscor", "relogio", "clima", "bat", "esq_itens", "dir_itens", "accent", "opac", "opac_painel", "opac_apps", "term_opac", "praio", "fonte_pct", "trans", "blur", "blur_cam", "blur_rad", "blur_pass", "blur_eco", "anim", "curva", "transp", "c_anim", "c_open", "c_odir", "c_close", "c_cdir", "c_dopen", "c_dclose", "c_dtag", "c_dmove", "c_move", "c_raio", "c_sombra", "c_fade", "c_inativa", "c_dim", "i3_borda", "i3_gaps", "i3_ext", "g_up", "g_down", "g_left", "g_right", "g_up2", "g_down2", "g_left2", "g_right2", "notif_pos", "notif_seg", "notif_max", "notif_urg", "dnd", "wp_trans", "wp_dur", "wpanim", "wp_pausa", "wp_auto", "painel", "p_lado", "p_rotulos", "p_colunas", "p_altura", "p_gap", "p_cartao_opac", "p_cartao_raio", "p_cartao_borda", "p_aba_ini", "p_abas", "p_toggles", "p_cards", "vibra", "vibra_ms", "kb_auto", "kb_overlay", "kb_altura", "kb_fonte", "kb_opac", "kb_vibra", "kb_vibra_ms", "kb_som", "kb_som_tipo", "kb_vol", "kb_vao", "kb_altura_l", "kb_fonte_l", "kb_opac_l", "kb_overlay_l", "apps_larg", "apps_alt", "apps_col", "apps_icone", "negrito", "relogio_data", "notif_larg", "notif_raio", "notif_opac", "cap_fotos", "cap_videos", "cap_espera", "cap_barra", "cap_copiar", "cap_audio", "cap_fps", "cap_crf", "cap_ext"]
   Component.onCompleted: {
     var p = {}
     chaves.forEach(function (k) { p[k] = v[k] })

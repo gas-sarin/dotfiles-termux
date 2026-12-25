@@ -1,24 +1,8 @@
 diff --git a/config.mobintl.h b/config.mobintl.h
-index fd6591a..9460a4b 100644
+index fd6591a..117eb47 100644
 --- a/config.mobintl.h
 +++ b/config.mobintl.h
-@@ -16,6 +16,7 @@ struct clr_scheme schemes[] = {
-   .text = {.color = UINT32_MAX},
-   .text_press = {.color = UINT32_MAX},
-   .text_swipe = {.color = UINT32_MAX},
-+  .text_hint = {.color = UINT32_MAX},
-   .font = DEFAULT_FONT,
-   .rounding = DEFAULT_ROUNDING,
- },
-@@ -28,6 +29,7 @@ struct clr_scheme schemes[] = {
-   .text_press = {.color = UINT32_MAX},
-   .text_swipe = {.color = UINT32_MAX},
-   .text = {.color = UINT32_MAX},
-+  .text_hint = {.color = UINT32_MAX},
-   .font = DEFAULT_FONT,
-   .rounding = DEFAULT_ROUNDING,
- }
-@@ -37,13 +39,15 @@ struct clr_scheme schemes[] = {
+@@ -37,6 +37,7 @@ struct clr_scheme schemes[] = {
  static enum layout_id layers[] = {
    Full, // First layout is the default layout on startup
    Special,
@@ -26,60 +10,61 @@ index fd6591a..9460a4b 100644
    NumLayouts // signals the last item, may not be omitted
  };
  
- /* layers is an ordered list of layouts, used to cycle through */
+@@ -44,6 +45,7 @@ static enum layout_id layers[] = {
  static enum layout_id landscape_layers[] = {
--  Landscape, // First layout is the default layout on startup
--  LandscapeSpecial,
-+  Full, // mesma copia do svkbd deitado: 5 fileiras
-+  Special,
+   Landscape, // First layout is the default layout on startup
+   LandscapeSpecial,
 +  Nav,
    NumLayouts // signals the last item, may not be omitted
  };
  
 diff --git a/drw.c b/drw.c
-index 89ec8d8..c1b75c5 100644
+index 89ec8d8..fe450ea 100644
 --- a/drw.c
 +++ b/drw.c
-@@ -155,6 +155,24 @@ drw_draw_text(struct drwsurf *ds, Color color, uint32_t x, uint32_t y,
+@@ -155,6 +155,26 @@ drw_draw_text(struct drwsurf *ds, Color color, uint32_t x, uint32_t y,
      cairo_restore(d->cairo);
  }
  
-+uint32_t
-+drw_text_width(struct drwsurf *ds, const char *label,
-+               PangoFontDescription *font_description)
++/* tx: encolhe a fonte so quando o rotulo nao cabe com folga em max_w */
++PangoFontDescription *
++drw_fit_font(struct drwsurf *ds, const char *label,
++             PangoFontDescription *font, uint32_t max_w)
 +{
 +    struct drwbuf *d = ds->back_buffer;
++    PangoFontDescription *f = pango_font_description_copy(font);
++    int w, h;
 +
-+    pango_layout_set_font_description(d->layout, font_description);
++    pango_layout_set_font_description(d->layout, f);
 +    pango_layout_set_text(d->layout, label, -1);
-+    /* -1 = sem quebra de linha: mede a largura natural do texto */
 +    pango_layout_set_width(d->layout, -1);
 +    pango_layout_set_height(d->layout, -1);
-+
-+    int width, height;
-+    pango_layout_get_pixel_size(d->layout, &width, &height);
-+
-+    return width;
++    pango_layout_get_pixel_size(d->layout, &w, &h);
++    if (w > (int)max_w)
++        pango_font_description_set_size(
++            f, pango_font_description_get_size(f) * (int)max_w / w);
++    return f;
 +}
 +
  void
  drw_do_clear(struct drwsurf *ds, uint32_t x, uint32_t y, uint32_t w, uint32_t h)
  {
 diff --git a/drw.h b/drw.h
-index 060cb00..af2416a 100644
+index 060cb00..fdc46e5 100644
 --- a/drw.h
 +++ b/drw.h
-@@ -53,6 +53,8 @@ void drw_over_rectangle(struct drwsurf *ds, Color color, uint32_t x, uint32_t y,
- void drw_draw_text(struct drwsurf *ds, Color color, uint32_t x, uint32_t y,
+@@ -54,6 +54,9 @@ void drw_draw_text(struct drwsurf *ds, Color color, uint32_t x, uint32_t y,
                     uint32_t w, uint32_t h, uint32_t b, const char *label,
                     PangoFontDescription *font_description);
-+uint32_t drw_text_width(struct drwsurf *ds, const char *label,
-+                        PangoFontDescription *font_description);
  
++PangoFontDescription *drw_fit_font(struct drwsurf *ds, const char *label,
++                                   PangoFontDescription *font, uint32_t max_w);
++
  uint32_t setup_buffer(struct drwsurf *ds, struct drwbuf *db);
  
+ #endif
 diff --git a/keyboard.c b/keyboard.c
-index ea3be7e..d920b21 100644
+index ea3be7e..2f3cdb4 100644
 --- a/keyboard.c
 +++ b/keyboard.c
 @@ -4,6 +4,9 @@
@@ -144,40 +129,50 @@ index ea3be7e..d920b21 100644
      case Copy:
          // copy code as unicode chr by setting a temporary keymap
          kb->last_swipe = kb->last_press = k;
-@@ -678,6 +705,32 @@ kbd_draw_key(struct kbd *kb, struct key *k, enum key_draw_type type)
-                   KBD_KEY_BORDER, label, scheme->font_description);
-     }
+@@ -650,13 +677,17 @@ kbd_draw_key(struct kbd *kb, struct key *k, enum key_draw_type type)
+                 label);
+     struct clr_scheme *scheme = &kb->schemes[k->scheme];
  
-+    /* Rotulo secundario (label2 do svkbd): mesma fonte do rotulo principal,
-+     * desenhado logo a direita dele e 15px mais alto. */
-+    if (k->hint && k->hint[0]) {
-+        Color hint_color = scheme->text_hint;
-+        if (type == Press && kb->show_highlight)
-+            hint_color = scheme->text_press;
-+        else if (type == Swipe)
-+            hint_color = scheme->text_swipe;
++    /* tx: rotulo usa no maximo 70% da tecla */
++    PangoFontDescription *font = drw_fit_font(
++        kb->surf, label, scheme->font_description, k->w * 7 / 10);
 +
-+        uint32_t label_w = drw_text_width(kb->surf, label,
-+                                          scheme->font_description);
-+        uint32_t hint_w = drw_text_width(kb->surf, k->hint,
-+                                         scheme->hint_font_description);
-+        uint32_t bw = hint_w + 2 * KBD_KEY_BORDER;
-+        int32_t cx = (int32_t)(k->x + k->w / 2 + label_w / 2 + hint_w / 2);
-+        int32_t cy = (int32_t)(k->y + k->h / 2) - 15;
-+        int32_t by = cy - (int32_t)(k->h / 2);
-+        uint32_t bh = k->h;
-+        if (by < 0) { /* primeira fileira: sobe sem sair da superficie */
-+            bh = (uint32_t)(cy * 2);
-+            by = 0;
-+        }
-+        drw_draw_text(kb->surf, hint_color, (uint32_t)(cx - (int32_t)(bw / 2)),
-+                      (uint32_t)by, bw, bh, KBD_KEY_BORDER, k->hint,
-+                      scheme->hint_font_description);
-+    }
+     switch (type) {
+     case None:
+     case Unpress:
+         draw_inset(kb->surf, k->x, k->y, k->w, k->h, KBD_KEY_BORDER,
+                    scheme->fg, scheme->rounding);
+         drw_draw_text(kb->surf, scheme->text, k->x, k->y, k->w, k->h,
+-                  KBD_KEY_BORDER, label, scheme->font_description);
++                  KBD_KEY_BORDER, label, font);
+         break;
+     case Press:
+         draw_inset(kb->surf, k->x, k->y, k->w, k->h, KBD_KEY_BORDER,
+@@ -665,19 +696,19 @@ kbd_draw_key(struct kbd *kb, struct key *k, enum key_draw_type type)
+         drw_draw_text(kb->surf,
+                   kb->show_highlight ? scheme->text_press : scheme->text,
+                   k->x, k->y, k->w, k->h, KBD_KEY_BORDER, label,
+-                  scheme->font_description);
++                  font);
+         break;
+     case Swipe:
+         draw_over_inset(kb->surf, k->x, k->y, k->w, k->h, KBD_KEY_BORDER,
+                         scheme->swipe, scheme->rounding);
+         drw_draw_text(kb->surf, scheme->text_swipe, k->x, k->y, k->w, k->h,
+-                  KBD_KEY_BORDER, label, scheme->font_description);
++                  KBD_KEY_BORDER, label, font);
+         break;
+     default:
+         drw_draw_text(kb->surf, scheme->text, k->x, k->y, k->w, k->h,
+-                  KBD_KEY_BORDER, label, scheme->font_description);
++                  KBD_KEY_BORDER, label, font);
+     }
+-
++    pango_font_description_free(font);
  
      if (kb->show_popup && (type == Press || type == Unpress)) {
          kbd_clear_last_popup(kb);
-@@ -737,7 +790,8 @@ kbd_resize(struct kbd *kb, struct layout *layouts, uint8_t layoutcount)
+@@ -737,7 +768,8 @@ kbd_resize(struct kbd *kb, struct layout *layouts, uint8_t layoutcount)
              layoutcount);
  
      drwsurf_resize(kb->surf, kb->w, kb->h, kb->scale);
@@ -187,7 +182,7 @@ index ea3be7e..d920b21 100644
      for (int i = 0; i < layoutcount; i++) {
          if (kb->debug) {
              if (layouts[i].name)
-@@ -747,7 +801,8 @@ kbd_resize(struct kbd *kb, struct layout *layouts, uint8_t layoutcount)
+@@ -747,7 +779,8 @@ kbd_resize(struct kbd *kb, struct layout *layouts, uint8_t layoutcount)
                  fprintf(stderr, "Initialising unnamed layout %d, keymap %s\n",
                          i, layouts[i].keymap_name);
          }
@@ -198,7 +193,7 @@ index ea3be7e..d920b21 100644
      kbd_draw_layout(kb);
  }
 diff --git a/keyboard.h b/keyboard.h
-index f1cf4c0..dc1fa03 100644
+index f1cf4c0..d080b47 100644
 --- a/keyboard.h
 +++ b/keyboard.h
 @@ -24,6 +24,7 @@ enum key_type {
@@ -209,28 +204,7 @@ index f1cf4c0..dc1fa03 100644
  	EndRow,    // Incidates the end of a key row
  	Last,      // Indicated the end of a layout
  };
-@@ -56,9 +57,11 @@ struct clr_scheme {
- 	Color text;
- 	Color text_press;
- 	Color text_swipe;
-+	Color text_hint;
- 	char *font;
- 	int rounding;
- 	PangoFontDescription *font_description;
-+	PangoFontDescription *hint_font_description;
- };
- 
- struct key {
-@@ -79,6 +82,8 @@ struct key {
- 	  shift_code;            /* shift_code: secondary scancode */
- 	uint8_t scheme;          // index of the scheme to use
- 	bool reset_mod;          /* reset modifiers when clicked */
-+	const char *hint;        /* small secondary label drawn in the top-right
-+	                          * corner (same idea as svkbd's label2) */
- 
- 	// actual coordinates on the surface (pixels), will be computed automatically
- 	// for all keys
-@@ -108,6 +113,7 @@ struct kbd {
+@@ -108,6 +109,7 @@ struct kbd {
  	double scale;
  	double preferred_scale, preferred_fractional_scale;
  	bool landscape;
@@ -238,7 +212,7 @@ index f1cf4c0..dc1fa03 100644
  	bool shift_space_is_tab;
  	bool exclusive;
  	uint8_t mods;
-@@ -139,7 +145,8 @@ void draw_over_inset(struct drwsurf *ds, uint32_t x, uint32_t y, uint32_t width,
+@@ -139,7 +141,8 @@ void draw_over_inset(struct drwsurf *ds, uint32_t x, uint32_t y, uint32_t width,
  
  void kbd_init(struct kbd *kb, struct layout *layouts,
                char *layer_names_list, char *landscape_layer_names_list);
@@ -249,175 +223,56 @@ index f1cf4c0..dc1fa03 100644
  size_t kbd_get_layer_index(struct kbd *kb, struct layout *l);
  void kbd_unpress_key(struct kbd *kb, uint32_t time);
 diff --git a/layout.mobintl.h b/layout.mobintl.h
-index d42c19f..3efb28f 100644
+index d42c19f..06e4850 100644
 --- a/layout.mobintl.h
 +++ b/layout.mobintl.h
-@@ -173,74 +173,60 @@ static struct layout layouts[NumLayouts] = {
+@@ -172,9 +172,25 @@ static struct layout layouts[NumLayouts] = {
+  *
   * - layout: layout to switch to when key is pressed
   */
++/* tx: fileira de cima das camadas de letras */
++#define TX_TOPO(vao) \
++  {"Esc", "Esc", 1.0, Code, KEY_ESC, .scheme = 1}, \
++  {"Tab", "Tab", 1.0, Code, KEY_TAB, .scheme = 1}, \
++  {"Ctrl", "Ctrl", 1.0, Mod, Ctrl, .scheme = 1}, \
++  {"Alt", "Alt", 1.0, Mod, Alt, .scheme = 1}, \
++  {"Cmp", "Cmp", 1.0, Compose, .scheme = 1}, \
++  {"", "", vao, Pad}, \
++  {"↑", "↑", 1.0, Code, KEY_UP, .scheme = 1}, \
++  {"↓", "↓", 1.0, Code, KEY_DOWN, .scheme = 1}, \
++  {"←", "←", 1.0, Code, KEY_LEFT, .scheme = 1}, \
++  {"→", "→", 1.0, Code, KEY_RIGHT, .scheme = 1}
++
  static struct key keys_full[] = {
-+  /* copia fiel do keys_en do svkbd (layout.mobile-intl.h): 5 fileiras,
-+   * fileira superior com Esc/Tab/Ctrl/Alt e as 4 setas, letras com as
-+   * dicas (label2) nos cantos. */
    {"Esc", "Esc", 1.0, Code, KEY_ESC, .scheme = 1},
 -  {"Ctr", "Ctr", 1.0, Mod, Ctrl, .scheme = 1},
--  {"↑", "↑", 1.0, Code, KEY_UP, .scheme = 1},
--  {"↓", "↓", 1.0, Code, KEY_DOWN, .scheme = 1},
 +  {"Tab", "Tab", 1.0, Code, KEY_TAB, .scheme = 1},
 +  {"Ctrl", "Ctrl", 1.0, Mod, Ctrl, .scheme = 1},
 +  {"Alt", "Alt", 1.0, Mod, Alt, .scheme = 1},
 +  {"Cmp", "Cmp", 1.0, Compose, .scheme = 1},
+   {"↑", "↑", 1.0, Code, KEY_UP, .scheme = 1},
+   {"↓", "↓", 1.0, Code, KEY_DOWN, .scheme = 1},
    {"←", "←", 1.0, Code, KEY_LEFT, .scheme = 1},
-+  {"↓", "↓", 1.0, Code, KEY_DOWN, .scheme = 1},
-+  {"↑", "↑", 1.0, Code, KEY_UP, .scheme = 1},
-   {"→", "→", 1.0, Code, KEY_RIGHT, .scheme = 1},
--  {"'", "\"", 1.0, Code, KEY_APOSTROPHE, &layouts[ComposeBracket] },
--  {"-", "_", 1.0, Code, KEY_MINUS, &layouts[ComposeMath] },
--  {"/", ">", 1.0, Code, KEY_SLASH,  &layouts[ComposePunctuation] },
+@@ -182,7 +198,6 @@ static struct key keys_full[] = {
+   {"'", "\"", 1.0, Code, KEY_APOSTROPHE, &layouts[ComposeBracket] },
+   {"-", "_", 1.0, Code, KEY_MINUS, &layouts[ComposeMath] },
+   {"/", ">", 1.0, Code, KEY_SLASH,  &layouts[ComposePunctuation] },
 -  {"Tab", "Ins", 1.0, Code, KEY_TAB, .shift_code = KEY_INSERT, .scheme = 1},
--  {"", "", 0.0, EndRow},
--
--  {"1", "!", 1.0, Code, KEY_1},
--  {"2", "@", 1.0, Code, KEY_2},
--  {"3", "#", 1.0, Code, KEY_3},
--  {"4", "$", 1.0, Code, KEY_4},
--  {"5", "%", 1.0, Code, KEY_5},
--  {"6", "^", 1.0, Code, KEY_6},
--  {"7", "&", 1.0, Code, KEY_7},
--  {"8", "*", 1.0, Code, KEY_8},
--  {"9", "(", 1.0, Code, KEY_9, &layouts[ComposeBracket]},
--  {"0", ")", 1.0, Code, KEY_0, &layouts[ComposeBracket]},
--  {"", "", 0.0, EndRow},
--
--  {"q", "Q", 1.0, Code, KEY_Q, &layouts[Emoji]},
--  {"w", "W", 1.0, Code, KEY_W, &layouts[ComposeW]},
--  {"e", "E", 1.0, Code, KEY_E, &layouts[ComposeE]},
--  {"r", "R", 1.0, Code, KEY_R, &layouts[ComposeR]},
--  {"t", "T", 1.0, Code, KEY_T, &layouts[ComposeT]},
--  {"y", "Y", 1.0, Code, KEY_Y, &layouts[ComposeY]},
--  {"u", "U", 1.0, Code, KEY_U, &layouts[ComposeU]},
--  {"i", "I", 1.0, Code, KEY_I, &layouts[ComposeI]},
--  {"o", "O", 1.0, Code, KEY_O, &layouts[ComposeO]},
--  {"p", "P", 1.0, Code, KEY_P, &layouts[ComposeP]},
    {"", "", 0.0, EndRow},
  
--  {"", "", 0.5, Pad},
--  {"a", "A", 1.0, Code, KEY_A, &layouts[ComposeA]},
--  {"s", "S", 1.0, Code, KEY_S, &layouts[ComposeS]},
--  {"d", "D", 1.0, Code, KEY_D, &layouts[ComposeD]},
--  {"f", "F", 1.0, Code, KEY_F, &layouts[ComposeF]},
--  {"g", "G", 1.0, Code, KEY_G, &layouts[ComposeG]},
--  {"h", "H", 1.0, Code, KEY_H, &layouts[ComposeH]},
--  {"j", "J", 1.0, Code, KEY_J, &layouts[ComposeJ]},
--  {"k", "K", 1.0, Code, KEY_K, &layouts[ComposeK]},
--  {"l", "L", 1.0, Code, KEY_L, &layouts[ComposeL]},
--  {"", "", 0.5, Pad},
--  {"", "", 0.0, EndRow},
--
--  {"⇧", "⇫", 1.5, Mod, Shift, .scheme = 1},
--  {"z", "Z", 1.0, Code, KEY_Z, &layouts[ComposeZ]},
--  {"x", "X", 1.0, Code, KEY_X, &layouts[ComposeX]},
--  {"c", "C", 1.0, Code, KEY_C, &layouts[ComposeC]},
--  {"v", "V", 1.0, Code, KEY_V, &layouts[ComposeV]},
--  {"b", "B", 1.0, Code, KEY_B, &layouts[ComposeB]},
--  {"n", "N", 1.0, Code, KEY_N, &layouts[ComposeN]},
--  {"m", "M", 1.0, Code, KEY_M, &layouts[ComposeM]},
-+  {"q", "Q", 1.0, Code, KEY_Q, &layouts[Emoji], .hint = "1"},
-+  {"w", "W", 1.0, Code, KEY_W, &layouts[ComposeW], .hint = "2"},
-+  {"e", "E", 1.0, Code, KEY_E, &layouts[ComposeE], .hint = "3"},
-+  {"r", "R", 1.0, Code, KEY_R, &layouts[ComposeR], .hint = "4"},
-+  {"t", "T", 1.0, Code, KEY_T, &layouts[ComposeT], .hint = "5"},
-+  {"y", "Y", 1.0, Code, KEY_Y, &layouts[ComposeY], .hint = "6"},
-+  {"u", "U", 1.0, Code, KEY_U, &layouts[ComposeU], .hint = "7"},
-+  {"i", "I", 1.0, Code, KEY_I, &layouts[ComposeI], .hint = "8"},
-+  {"o", "O", 1.0, Code, KEY_O, &layouts[ComposeO], .hint = "9"},
-+  {"p", "P", 1.0, Code, KEY_P, &layouts[ComposeP], .hint = "0"},
-+  {"", "", 0.0, EndRow},
-+
-+  {"a", "A", 1.11, Code, KEY_A, &layouts[ComposeA], .hint = "@"},
-+  {"s", "S", 1.11, Code, KEY_S, &layouts[ComposeS], .hint = "#"},
-+  {"d", "D", 1.11, Code, KEY_D, &layouts[ComposeD], .hint = "$"},
-+  {"f", "F", 1.11, Code, KEY_F, &layouts[ComposeF], .hint = "_"},
-+  {"g", "G", 1.11, Code, KEY_G, &layouts[ComposeG], .hint = "&"},
-+  {"h", "H", 1.11, Code, KEY_H, &layouts[ComposeH], .hint = "-"},
-+  {"j", "J", 1.11, Code, KEY_J, &layouts[ComposeJ], .hint = "+"},
-+  {"k", "K", 1.11, Code, KEY_K, &layouts[ComposeK], .hint = "("},
-+  {"l", "L", 1.11, Code, KEY_L, &layouts[ComposeL], .hint = ")"},
-+  {"", "", 0.0, EndRow},
-+
-+  {"⇧", "⇧", 1.5, Mod, Shift, .scheme = 1},
-+  {"z", "Z", 1.0, Code, KEY_Z, &layouts[ComposeZ], .hint = "*"},
-+  {"x", "X", 1.0, Code, KEY_X, &layouts[ComposeX], .hint = "\""},
-+  {"c", "C", 1.0, Code, KEY_C, &layouts[ComposeC], .hint = "'"},
-+  {"v", "V", 1.0, Code, KEY_V, &layouts[ComposeV], .hint = ":"},
-+  {"b", "B", 1.0, Code, KEY_B, &layouts[ComposeB], .hint = ";"},
-+  {"n", "N", 1.0, Code, KEY_N, &layouts[ComposeN], .hint = "!"},
-+  {"m", "M", 1.0, Code, KEY_M, &layouts[ComposeM], .hint = "?"},
-   {"⌫", "⌫", 1.5, Code, KEY_BACKSPACE, .scheme = 1},
-   {"", "", 0.0, EndRow},
- 
--  {"⌨͕", "⌨͔", 1.5, NextLayer, .scheme = 1},
--  {"Cmp", "Cmp", 1.0, Compose, .scheme = 1},
--  {",", "'", 1.0, Code, KEY_COMMA, &layouts[ComposeMath]},
--  {"", "Tab", 4.0, Code, KEY_SPACE},
--  {".", "?", 1.0, Code, KEY_DOT, &layouts[ComposePunctuation]},
--  {"Enter", "Enter", 1.5, Code, KEY_ENTER, .scheme = 1},
--
--  /* end of layout */
-+  {"▾", "▾", 1.0, Hide, .scheme = 1},
-+  {"?123", "?123", 1.5, NextLayer, .scheme = 1},
-+  {",", ",", 1.0, Code, KEY_COMMA},
-+  {"", "", 4.0, Code, KEY_SPACE},
-+  {".", ".", 1.0, Code, KEY_DOT},
-+  {"↲ Enter", "↲ Enter", 1.5, Code, KEY_ENTER, .scheme = 1},
-   {"", "", 0.0, Last},
- };
- 
-@@ -307,10 +293,11 @@ static struct key keys_full_wide[] = {
+   {"1", "!", 1.0, Code, KEY_1},
+@@ -233,8 +248,8 @@ static struct key keys_full[] = {
    {"⌫", "⌫", 1.5, Code, KEY_BACKSPACE, .scheme = 1},
    {"", "", 0.0, EndRow},
  
 +  {"▾", "▾", 1.0, Hide, .scheme = 1},
    {"⌨͕", "⌨͔", 1.5, NextLayer, .scheme = 1},
-   {"Cmp", "Cmp", 1.0, Compose, .scheme = 1},
+-  {"Cmp", "Cmp", 1.0, Compose, .scheme = 1},
    {",", "'", 1.0, Code, KEY_COMMA, &layouts[ComposeMath]},
--  {"", "Tab", 4.0, Code, KEY_SPACE},
-+  {"", "Tab", 3.0, Code, KEY_SPACE},
+   {"", "Tab", 4.0, Code, KEY_SPACE},
    {".", "?", 1.0, Code, KEY_DOT, &layouts[ComposePunctuation]},
-   {"Enter", "Enter", 1.5, Code, KEY_ENTER, .scheme = 1},
- 
-@@ -319,61 +306,59 @@ static struct key keys_full_wide[] = {
- };
- 
- static struct key keys_special[] = {
-+  /* copia fiel do keys_symbols do svkbd; "?123" leva para ca e "=\<"
-+   * passa para a terceira camada (extra). */
-   {"Esc", "Esc", 1.0, Code, KEY_ESC, .scheme = 1},
-+  {"Tab", "Tab", 1.0, Code, KEY_TAB, .scheme = 1},
-+  {"Ctrl", "Ctrl", 1.0, Mod, Ctrl, .scheme = 1},
-   {"Alt", "Alt", 1.0, Mod, Alt, .scheme = 1},
--  {"↑", "↑", 1.0, Code, KEY_UP, .scheme = 1},
--  {"↓", "↓", 1.0, Code, KEY_DOWN, .scheme = 1},
-   {"←", "←", 1.0, Code, KEY_LEFT, .scheme = 1},
-+  {"↓", "↓", 1.0, Code, KEY_DOWN, .scheme = 1},
-+  {"↑", "↑", 1.0, Code, KEY_UP, .scheme = 1},
-   {"→", "→", 1.0, Code, KEY_RIGHT, .scheme = 1},
--  {"⇈", "⇈", 1.0, Code, KEY_PAGEUP, .scheme = 1},
--  {"⇊", "⇊", 1.0, Code, KEY_PAGEDOWN, .scheme = 1},
--  {"⇤", "⇤", 1.0, Code, KEY_HOME, .scheme = 1},
--  {"⇥", "⇥", 1.0, Code, KEY_END, .scheme = 1},
--  {"", "", 0.0, EndRow},
--
--  {"1", "!", 1.0, Code, KEY_1},
--  {"2", "@", 1.0, Code, KEY_2},
--  {"3", "#", 1.0, Code, KEY_3},
--  {"4", "$", 1.0, Code, KEY_4},
--  {"5", "%", 1.0, Code, KEY_5},
--  {"6", "^", 1.0, Code, KEY_6},
--  {"7", "&", 1.0, Code, KEY_7},
--  {"8", "*", 1.0, Code, KEY_8},
--  {"9", "(", 1.0, Code, KEY_9, &layouts[ComposeBracket]},
--  {"0", ")", 1.0, Code, KEY_0, &layouts[ComposeBracket]},
+@@ -343,26 +358,27 @@ static struct key keys_special[] = {
+   {"0", ")", 1.0, Code, KEY_0, &layouts[ComposeBracket]},
    {"", "", 0.0, EndRow},
  
 -  {"CpL", "CpL", 1.0, Mod, CapsLock, .scheme = 1},
@@ -430,16 +285,16 @@ index d42c19f..3efb28f 100644
 -  {"]", "}", 1.0, Code, KEY_RIGHTBRACE},
 -  {"\\", "|", 1.0, Code, KEY_BACKSLASH},
 -  {"Del", "Del", 1.0, Code, KEY_DELETE, .scheme = 1},
-+  {"1", "1", 1.0, Code, KEY_1},
-+  {"2", "2", 1.0, Code, KEY_2},
-+  {"3", "3", 1.0, Code, KEY_3},
-+  {"4", "4", 1.0, Code, KEY_4},
-+  {"5", "5", 1.0, Code, KEY_5},
-+  {"6", "6", 1.0, Code, KEY_6},
-+  {"7", "7", 1.0, Code, KEY_7},
-+  {"8", "8", 1.0, Code, KEY_8},
-+  {"9", "9", 1.0, Code, KEY_9},
-+  {"0", "0", 1.0, Code, KEY_0},
++  {"~", "~", 1.0, Code, KEY_GRAVE, 0, Shift},
++  {"`", "`", 1.0, Code, KEY_GRAVE},
++  {"|", "|", 1.0, Code, KEY_BACKSLASH, 0, Shift},
++  {"\\", "\\", 1.0, Code, KEY_BACKSLASH},
++  {"^", "^", 1.0, Code, KEY_6, 0, Shift},
++  {"%", "%", 1.0, Code, KEY_5, 0, Shift},
++  {"[", "[", 1.0, Code, KEY_LEFTBRACE},
++  {"]", "]", 1.0, Code, KEY_RIGHTBRACE},
++  {"{", "{", 1.0, Code, KEY_LEFTBRACE, 0, Shift},
++  {"}", "}", 1.0, Code, KEY_RIGHTBRACE, 0, Shift},
    {"", "", 0.0, EndRow},
  
 -  {"⇧", "⇫", 2.0, Mod, Shift, .scheme = 1},
@@ -448,75 +303,34 @@ index d42c19f..3efb28f 100644
 -  {"<", "«", 1.0, Code, KEY_COMMA, 0, AltGr},
 -  {">", "»", 1.0, Code, KEY_DOT, 0, AltGr},
 -  {"¡", "¿", 1.0, Code, KEY_MENU},
--  {"🙂", "🙂", 1.0, Layout, 0, &layouts[Emoji]},
++  {"⇧", "⇫", 1.0, Mod, Shift, .scheme = 1},
++  {"<", "<", 1.0, Code, KEY_COMMA, 0, Shift},
++  {">", ">", 1.0, Code, KEY_DOT, 0, Shift},
++  {"=", "=", 1.0, Code, KEY_EQUAL},
++  {"+", "+", 1.0, Code, KEY_EQUAL, 0, Shift},
++  {"_", "_", 1.0, Code, KEY_MINUS, 0, Shift},
++  {";", ";", 1.0, Code, KEY_SEMICOLON},
++  {":", ":", 1.0, Code, KEY_SEMICOLON, 0, Shift},
+   {"🙂", "🙂", 1.0, Layout, 0, &layouts[Emoji]},
 -  {"AGr", "AGr", 1.0, Mod, AltGr, .scheme = 1},
--  {"⌫", "⌫", 1.0, Code, KEY_BACKSPACE, .scheme = 1},
-+  {"@", "@", 1.0, Copy, 0x40, 0, 0x40},
-+  {"#", "#", 1.0, Copy, 0x23, 0, 0x23},
-+  {"$", "$", 1.0, Copy, 0x24, 0, 0x24},
-+  {"_", "_", 1.0, Copy, 0x5F, 0, 0x5F},
-+  {"&", "&", 1.0, Copy, 0x26, 0, 0x26},
-+  {"-", "-", 1.0, Copy, 0x2D, 0, 0x2D},
-+  {"+", "+", 1.0, Copy, 0x2B, 0, 0x2B},
-+  {"(", "(", 1.0, Copy, 0x28, 0, 0x28},
-+  {")", ")", 1.0, Copy, 0x29, 0, 0x29},
-+  {"/", "/", 1.0, Copy, 0x2F, 0, 0x2F},
-+  {"", "", 0.0, EndRow},
-+
-+  {"=\\<", "=\\<", 1.5, NextLayer, .scheme = 1},
-+  {"*", "*", 1.0, Copy, 0x2A, 0, 0x2A},
-+  {"\"", "\"", 1.0, Copy, 0x22, 0, 0x22},
-+  {"'", "'", 1.0, Copy, 0x27, 0, 0x27},
-+  {":", ":", 1.0, Copy, 0x3A, 0, 0x3A},
-+  {";", ";", 1.0, Copy, 0x3B, 0, 0x3B},
-+  {"!", "!", 1.0, Copy, 0x21, 0, 0x21},
-+  {"?", "?", 1.0, Copy, 0x3F, 0, 0x3F},
-+  {"⌫", "⌫", 1.5, Code, KEY_BACKSPACE, .scheme = 1},
+   {"⌫", "⌫", 1.0, Code, KEY_BACKSPACE, .scheme = 1},
    {"", "", 0.0, EndRow},
  
--  {"Abc", "Abc", 1.0, BackLayer, .scheme = 1},
--  {"⌨͕", "⌨͔", 1.0, NextLayer, .scheme = 1},
--  {",", "'", 1.0, Code, KEY_COMMA, &layouts[ComposeMath]},
--  {"", "Tab", 4.0, Code, KEY_SPACE},
--  {".", "?", 1.0, Code, KEY_DOT, &layouts[ComposePunctuation]},
--  {"Enter", "Enter", 2.0, Code, KEY_ENTER, .scheme = 1},
--
--  /* end of layout */
-+  {"▾", "▾", 1.0, Hide, .scheme = 1},
-+  {"ABC", "ABC", 1.5, BackLayer, .scheme = 1},
-+  {",", ",", 1.0, Code, KEY_COMMA},
-+  {"", "", 4.0, Code, KEY_SPACE},
-+  {".", ".", 1.0, Code, KEY_DOT},
-+  {"↲ Enter", "↲ Enter", 1.5, Code, KEY_ENTER, .scheme = 1},
-   {"", "", 0.0, Last},
- };
- 
-@@ -1057,22 +1042,57 @@ static struct key keys_emoji[] = {
+@@ -1057,22 +1073,39 @@ static struct key keys_emoji[] = {
  };
  
  static struct key keys_nav[] = {
-+  /* terceira camada do svkbd (keys_extra): funcoes, navegacao e simbolos */
-   {"Esc", "Esc", 1.0, Code, KEY_ESC, .scheme = 1},
+-  {"Esc", "Esc", 1.0, Code, KEY_ESC, .scheme = 1},
 -  {"⌫", "⌫", 1.0, Code, KEY_BACKSPACE, .scheme = 1},
 -  {"↑", "↑", 1.0, Code, KEY_UP, .scheme = 1},
 -  {"⇈", "⇈", 1.0, Code, KEY_PAGEUP, .scheme = 1},
--  {"", "", 0.0, EndRow},
--
--  {"q", "q", 1.0, Code, KEY_Q, .scheme = 1},
-+  {"Tab", "Tab", 1.0, Code, KEY_TAB, .scheme = 1},
-+  {"Ctrl", "Ctrl", 1.0, Mod, Ctrl, .scheme = 1},
-+  {"Alt", "Alt", 1.0, Mod, Alt, .scheme = 1},
-   {"←", "←", 1.0, Code, KEY_LEFT, .scheme = 1},
--  {"Enter", "Enter", 1.0, Code, KEY_ENTER, .scheme = 1},
-+  {"↓", "↓", 1.0, Code, KEY_DOWN, .scheme = 1},
-+  {"↑", "↑", 1.0, Code, KEY_UP, .scheme = 1},
-   {"→", "→", 1.0, Code, KEY_RIGHT, .scheme = 1},
++  TX_TOPO(1.0),
    {"", "", 0.0, EndRow},
  
--  {"⌨͕", "⌨͔", 1.0, NextLayer, .scheme = 1},
--  {"", "↹", 1.0, Code, KEY_SPACE, .scheme = 1},
--  {"↓", "↓", 1.0, Code, KEY_DOWN, .scheme = 1},
--  {"⇊", "⇊", 1.0, Code, KEY_PAGEDOWN, .scheme = 1},
+-  {"q", "q", 1.0, Code, KEY_Q, .scheme = 1},
+-  {"←", "←", 1.0, Code, KEY_LEFT, .scheme = 1},
+-  {"Enter", "Enter", 1.0, Code, KEY_ENTER, .scheme = 1},
+-  {"→", "→", 1.0, Code, KEY_RIGHT, .scheme = 1},
 +  {"F1", "F1", 1.0, Code, KEY_F1},
 +  {"F2", "F2", 1.0, Code, KEY_F2},
 +  {"F3", "F3", 1.0, Code, KEY_F3},
@@ -527,8 +341,12 @@ index d42c19f..3efb28f 100644
 +  {"F8", "F8", 1.0, Code, KEY_F8},
 +  {"F9", "F9", 1.0, Code, KEY_F9},
 +  {"F10", "F10", 1.0, Code, KEY_F10},
-+  {"", "", 0.0, EndRow},
-+
+   {"", "", 0.0, EndRow},
+ 
+-  {"⌨͕", "⌨͔", 1.0, NextLayer, .scheme = 1},
+-  {"", "↹", 1.0, Code, KEY_SPACE, .scheme = 1},
+-  {"↓", "↓", 1.0, Code, KEY_DOWN, .scheme = 1},
+-  {"⇊", "⇊", 1.0, Code, KEY_PAGEDOWN, .scheme = 1},
 +  {"F11", "F11", 1.25, Code, KEY_F11},
 +  {"F12", "F12", 1.25, Code, KEY_F12},
 +  {"Home", "Home", 1.25, Code, KEY_HOME},
@@ -539,29 +357,145 @@ index d42c19f..3efb28f 100644
 +  {"Del", "Del", 1.25, Code, KEY_DELETE},
 +  {"", "", 0.0, EndRow},
 +
-+  {"~", "~", 1.0, Copy, 0x7E, 0, 0x7E},
-+  {"`", "`", 1.0, Copy, 0x60, 0, 0x60},
-+  {"|", "|", 1.0, Copy, 0x7C, 0, 0x7C},
-+  {"\\", "\\", 1.0, Copy, 0x5C, 0, 0x5C},
-+  {"^", "^", 1.0, Copy, 0x5E, 0, 0x5E},
-+  {"%", "%", 1.0, Copy, 0x25, 0, 0x25},
-+  {"[", "[", 1.0, Copy, 0x5B, 0, 0x5B},
-+  {"]", "]", 1.0, Copy, 0x5D, 0, 0x5D},
-+  {"{", "{", 1.0, Copy, 0x7B, 0, 0x7B},
-+  {"}", "}", 1.0, Copy, 0x7D, 0, 0x7D},
-+  {"", "", 0.0, EndRow},
-+
-+  {"ABC", "ABC", 1.5, BackLayer, .scheme = 1},
-+  {"<", "<", 1.0, Copy, 0x3C, 0, 0x3C},
-+  {">", ">", 1.0, Copy, 0x3E, 0, 0x3E},
-+  {"=", "=", 1.0, Copy, 0x3D, 0, 0x3D},
-+  {"", "", 4.0, Code, KEY_SPACE},
++  {"▾", "▾", 1.0, Hide, .scheme = 1},
++  {"Abc", "Abc", 1.5, BackLayer, .scheme = 1},
++  {"Sup", "Sup", 1.0, Mod, Super, .scheme = 1},
++  {"", "Tab", 2.0, Code, KEY_SPACE},
++  {"", "Tab", 2.0, Code, KEY_SPACE},
++  {"AGr", "AGr", 1.0, Mod, AltGr, .scheme = 1},
++  {"CpL", "CpL", 1.0, Mod, CapsLock, .scheme = 1},
 +  {"↲ Enter", "↲ Enter", 1.5, Code, KEY_ENTER, .scheme = 1},
    {"", "", 0.0, Last},
  };
  
+@@ -1102,8 +1135,8 @@ static struct key keys_index[] = {
+ };
+ 
+ static struct key keys_landscape[] = {
+-  {"Esc", "Esc", 1.0, Code, KEY_ESC, .scheme = 1},
+-  {"", "", 0.5, Pad, .scheme = 1},
++  TX_TOPO(1.0),
++  {"", "", 0.0, EndRow},
+   {"q", "Q", 1.0, Code, KEY_Q, &layouts[Emoji]},
+   {"w", "W", 1.0, Code, KEY_W, &layouts[ComposeW]},
+   {"e", "E", 1.0, Code, KEY_E, &layouts[ComposeE]},
+@@ -1114,13 +1147,7 @@ static struct key keys_landscape[] = {
+   {"i", "I", 1.0, Code, KEY_I, &layouts[ComposeI]},
+   {"o", "O", 1.0, Code, KEY_O, &layouts[ComposeO]},
+   {"p", "P", 1.0, Code, KEY_P, &layouts[ComposeP]},
+-  {"", "", 0.5, Pad, .scheme = 1},
+-  {"Tab", "Ins", 1.0, Code, KEY_TAB, .shift_code = KEY_INSERT, .scheme = 1},
+   {"", "", 0.0, EndRow},
+-
+-  {"↑", "↑", 0.75, Code, KEY_UP, .scheme = 1},
+-  {"↓", "↓", 0.75, Code, KEY_DOWN, .scheme = 1},
+-  {"", "", 0.5, Pad, .scheme = 1},
+   {"a", "A", 1.0, Code, KEY_A, &layouts[ComposeA]},
+   {"s", "S", 1.0, Code, KEY_S, &layouts[ComposeS]},
+   {"d", "D", 1.0, Code, KEY_D, &layouts[ComposeD]},
+@@ -1131,11 +1158,7 @@ static struct key keys_landscape[] = {
+   {"k", "K", 1.0, Code, KEY_K, &layouts[ComposeK]},
+   {"l", "L", 1.0, Code, KEY_L, &layouts[ComposeL]},
+   {"'", "\"", 1.0, Code, KEY_APOSTROPHE, &layouts[ComposeBracket]},
+-  {"/", ">", 1.0, Code, KEY_SLASH},
+   {"", "", 0.0, EndRow},
+-
+-  {"←", "←", 0.75, Code, KEY_LEFT, .scheme = 1},
+-  {"→", "→", 0.75, Code, KEY_RIGHT, .scheme = 1},
+   {"⇧", "⇫", 1.5, Mod, Shift, .scheme = 1},
+   {"z", "Z", 1.0, Code, KEY_Z, &layouts[ComposeZ]},
+   {"x", "X", 1.0, Code, KEY_X, &layouts[ComposeX]},
+@@ -1144,24 +1167,24 @@ static struct key keys_landscape[] = {
+   {"b", "B", 1.0, Code, KEY_B, &layouts[ComposeB]},
+   {"n", "N", 1.0, Code, KEY_N, &layouts[ComposeN]},
+   {"m", "M", 1.0, Code, KEY_M, &layouts[ComposeM]},
+-  {"", "", 0.5, Pad, .scheme = 1},
+-  {"-", "_", 1.0, Code, KEY_MINUS, &layouts[ComposeBracket]},
++  {"-", "_", 1.0, Code, KEY_MINUS, &layouts[ComposeMath]},
+   {"⌫", "⌫", 1.5, Code, KEY_BACKSPACE, .scheme = 1},
+   {"", "", 0.0, EndRow},
+-
+-  {"⌨͕", "⌨͔", 1.0, NextLayer, .scheme = 1},
+-  {"Cmp", "Cmp", 1.0, Compose, .scheme = 1},
+-  {"Ctr", "Ctr", 1.0, Mod, Ctrl, .scheme = 1},
++  {"▾", "▾", 1.0, Hide, .scheme = 1},
++  {"⌨͕", "⌨͔", 1.5, NextLayer, .scheme = 1},
+   {",", "'", 1.0, Code, KEY_COMMA, &layouts[ComposeMath]},
+-  {"", "Tab", 5.0, Code, KEY_SPACE},
++  {"", "Tab", 2.0, Code, KEY_SPACE},
++  {"", "Tab", 2.0, Code, KEY_SPACE},
+   {".", "?", 1.0, Code, KEY_DOT, &layouts[ComposePunctuation]},
+-  {"Enter", "Enter", 2.0, Code, KEY_ENTER, .scheme = 1},
+-
+-  /* end of layout */
++  {"/", ">", 1.0, Code, KEY_SLASH},
++  {"↲ Enter", "↲ Enter", 1.5, Code, KEY_ENTER, .scheme = 1},
+   {"", "", 0.0, Last},
+ };
+ 
+ static struct key keys_landscape_special[] = {
++  TX_TOPO(1.0),
++  {"", "", 0.0, EndRow},
++
+   {"Esc", "Esc", 1.0, Code, KEY_ESC, .scheme = 1},
+   {"", "", 0.5, Pad, .scheme = 1},
+   {"1", "!", 1.0, Code, KEY_1},
+@@ -1178,33 +1201,28 @@ static struct key keys_landscape_special[] = {
+   {"Tab", "Ins", 1.0, Code, KEY_TAB, .shift_code = KEY_INSERT, .scheme = 1},
+   {"", "", 0.0, EndRow},
+ 
+-  {"⇈", "⇈", 1.0, Code, KEY_PAGEUP, .scheme = 1},
+-  {"⇊", "⇊", 1.0, Code, KEY_PAGEDOWN, .scheme = 1},
+-  {"CpL", "CpL", 1.0, Mod, CapsLock, .scheme = 1},
+-  {"🙂", "🙂", 1.0, Layout, 0, &layouts[Emoji]},
+-  {"`", "~", 1.0, Code, KEY_GRAVE},
+-  {"'", "\"", 1.0, Code, KEY_APOSTROPHE},
+-  {"-", "_", 1.0, Code, KEY_MINUS},
+-  {"=", "+", 1.0, Code, KEY_EQUAL},
+-  {"[", "{", 1.0, Code, KEY_LEFTBRACE},
+-  {"]", "}", 1.0, Code, KEY_RIGHTBRACE},
+-  {"\\", "|", 1.0, Code, KEY_BACKSLASH},
+-  {"/", ">", 1.0, Code, KEY_SLASH},
+-  {"Del", "Del", 1.0, Code, KEY_DELETE, .scheme = 1},
++  {"~", "~", 1.0, Code, KEY_GRAVE, 0, Shift},
++  {"`", "`", 1.0, Code, KEY_GRAVE},
++  {"|", "|", 1.0, Code, KEY_BACKSLASH, 0, Shift},
++  {"\\", "\\", 1.0, Code, KEY_BACKSLASH},
++  {"^", "^", 1.0, Code, KEY_6, 0, Shift},
++  {"%", "%", 1.0, Code, KEY_5, 0, Shift},
++  {"[", "[", 1.0, Code, KEY_LEFTBRACE},
++  {"]", "]", 1.0, Code, KEY_RIGHTBRACE},
++  {"{", "{", 1.0, Code, KEY_LEFTBRACE, 0, Shift},
++  {"}", "}", 1.0, Code, KEY_RIGHTBRACE, 0, Shift},
+   {"", "", 0.0, EndRow},
+ 
+-  {"⇤", "⇤", 1.0, Code, KEY_HOME, .scheme = 1},
+-  {"⇥", "⇥", 1.0, Code, KEY_END, .scheme = 1},
+-  {"⇧", "⇫", 2.0, Mod, Shift, .scheme = 1},
+-  {";", ":", 1.0, Code, KEY_SEMICOLON},
+-  {"<", "«", 1.0, Code, KEY_COMMA, 0, AltGr},
+-  {">", "»", 1.0, Code, KEY_DOT, 0, AltGr},
+-  {"¡", "¿", 1.0, Code, KEY_MENU},
+-  {",", "'", 1.0, Code, KEY_COMMA, &layouts[ComposeMath]},
+-  {".", "?", 1.0, Code, KEY_DOT, &layouts[ComposePunctuation]},
+-  {"/", ">", 1.0, Code, KEY_SLASH},
+-  {"", "", 0.5, Pad, .scheme = 1},
+-  {"⌫", "⌫", 1.5, Code, KEY_BACKSPACE, .scheme = 1},
++  {"⇧", "⇫", 1.0, Mod, Shift, .scheme = 1},
++  {"<", "<", 1.0, Code, KEY_COMMA, 0, Shift},
++  {">", ">", 1.0, Code, KEY_DOT, 0, Shift},
++  {"=", "=", 1.0, Code, KEY_EQUAL},
++  {"+", "+", 1.0, Code, KEY_EQUAL, 0, Shift},
++  {"_", "_", 1.0, Code, KEY_MINUS, 0, Shift},
++  {";", ";", 1.0, Code, KEY_SEMICOLON},
++  {":", ":", 1.0, Code, KEY_SEMICOLON, 0, Shift},
++  {"🙂", "🙂", 1.0, Layout, 0, &layouts[Emoji]},
++  {"⌫", "⌫", 1.0, Code, KEY_BACKSPACE, .scheme = 1},
+   {"", "", 0.0, EndRow},
+ 
+   {"Abc", "Abc", 1.0, BackLayer, .scheme = 1},
 diff --git a/main.c b/main.c
-index 221fecc..ddd0f2a 100644
+index 221fecc..54a943f 100644
 --- a/main.c
 +++ b/main.c
 @@ -632,28 +632,36 @@ layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *surface,
@@ -619,15 +553,7 @@ index 221fecc..ddd0f2a 100644
      zwlr_layer_surface_v1_ack_configure(surface, serial);
  
      kbd_resize(&keyboard, layouts, NumLayouts);
-@@ -713,10 +721,15 @@ usage(char *argv0)
-             "  --text-swipe [rrggbb|aa]    - Set color of text on swiped keys\n");
-     fprintf(stderr,
-             "  --text-swipe-sp [rrggbb|aa] - Set color of text on swiped special keys\n");
-+    fprintf(stderr,
-+            "  --text-hint [rrggbb|aa]     - Set color of the small secondary label\n");
-+    fprintf(stderr,
-+            "  --text-hint-sp [rrggbb|aa]  - Same, on special keys\n");
-     fprintf(stderr,
+@@ -717,6 +725,7 @@ usage(char *argv0)
              "  --list-layers      - Print the list of available layers\n");
      fprintf(stderr,
              "  -l                 - Comma separated list of layers\n");
@@ -635,24 +561,10 @@ index 221fecc..ddd0f2a 100644
      fprintf(stderr, "  --landscape-layers - Comma separated list of "
                      "landscape layers\n");
      fprintf(stderr, "  --dock [left|right|full] - Dock keyboard to left or right edge\n");
-@@ -1063,6 +1076,27 @@ main(int argc, char **argv)
+@@ -1063,6 +1072,13 @@ main(int argc, char **argv)
                  exit(1);
              }
              set_kbd_colors(keyboard.schemes[1].text_swipe.bgra, argv[++i]);
-+        } else if ((!strcmp(argv[i], "-text-hint")) ||
-+                   (!strcmp(argv[i], "--text-hint"))) {
-+            if (i >= argc - 1) {
-+                usage(argv[0]);
-+                exit(1);
-+            }
-+            set_kbd_colors(keyboard.schemes[0].text_hint.bgra, argv[++i]);
-+        } else if ((!strcmp(argv[i], "-text-hint-sp")) ||
-+                   (!strcmp(argv[i], "--text-hint-sp"))) {
-+            if (i >= argc - 1) {
-+                usage(argv[0]);
-+                exit(1);
-+            }
-+            set_kbd_colors(keyboard.schemes[1].text_hint.bgra, argv[++i]);
 +        } else if (!strcmp(argv[i], "--split")) {
 +            if (i >= argc - 1) {
 +                usage(argv[0]);
@@ -663,17 +575,6 @@ index 221fecc..ddd0f2a 100644
          } else if (!strcmp(argv[i], "-H")) {
              if (i >= argc - 1) {
                  usage(argv[0]);
-@@ -1271,6 +1305,10 @@ main(int argc, char **argv)
-     for (i = 0; i < countof(schemes); i++) {
-         schemes[i].font_description =
-             pango_font_description_from_string(schemes[i].font);
-+        /* svkbd draws the secondary label (label2) with the same font as the
-+         * main label, slightly above and to the right. */
-+        schemes[i].hint_font_description =
-+            pango_font_description_copy(schemes[i].font_description);
-     }
- 
-     if (!hidden)
 diff --git a/shm_open.c b/shm_open.c
 index 5fce946..70d6775 100644
 --- a/shm_open.c
